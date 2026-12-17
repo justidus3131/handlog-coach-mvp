@@ -1,0 +1,133 @@
+{
+  "sop_id": "powder_dissolution_v1",
+  "title": "분말 정량·용해·추출 표준 프로토콜 (웻랩 모사 1안)",
+  "version": 1,
+  "raw_text": "1. 분말 정량: 전자저울 영점을 확인하고 금속 스푼으로 시료 분말 15.0g을 정량한다.\n2. 온수 분주: 주전자 또는 계량컵으로 85도 물 150mL를 머그컵에 분주한다.\n3. 교반 및 유지: 금속 스푼으로 30초간 일정하게 교반하며 용해시킨다.\n4. 관찰 및 기록: 침전 여부와 색상을 관찰 메모로 남기고 연구노트를 확인한다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "name": "분말 정량",
+      "description": "전자저울 영점(Tare)을 확인하고 금속 스푼으로 시료 분말 15.0g을 정량한다.",
+      "prerequisites": [],
+      "target_tools": [
+        {
+          "ko_name": "스푼",
+          "visual_prompts": ["metal spoon", "spoon", "metal spatula"],
+          "distinct_group": "solid_tool"
+        },
+        {
+          "ko_name": "전자저울",
+          "visual_prompts": ["digital kitchen scale", "digital scale", "weighing scale"],
+          "distinct_group": "equipment"
+        }
+      ],
+      "work_zone": "balance_zone",
+      "cautions": ["저울 영점 확인하세요"],
+      "required_metrics": [
+        {
+          "key": "powder_mass",
+          "label": "분말 질량",
+          "unit": "g",
+          "prev_value": 15.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "분말 정량을 마치고 스푼을 내려놓음"
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "name": "온수 분주",
+      "description": "주전자 또는 계량컵으로 85°C 물 150mL를 머그컵에 분주하고 온도와 부피를 기록한다.",
+      "prerequisites": ["step_1"],
+      "target_tools": [
+        {
+          "ko_name": "주전자",
+          "visual_prompts": ["kettle", "measuring cup", "pitcher"],
+          "distinct_group": "liquid_tool"
+        },
+        {
+          "ko_name": "머그컵",
+          "visual_prompts": ["white mug", "coffee mug", "ceramic cup"],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "pipetting_zone",
+      "cautions": ["뜨거운 물 화상에 주의하고 온도와 용량을 말씀해 주세요"],
+      "required_metrics": [
+        {
+          "key": "water_vol",
+          "label": "용매 부피",
+          "unit": "mL",
+          "prev_value": 150.0,
+          "tolerance_pct": 5.0
+        },
+        {
+          "key": "water_temp",
+          "label": "용매 온도",
+          "unit": "°C",
+          "prev_value": 85.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "물을 붓고 주전자를 내려놓음"
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "name": "교반 및 유지",
+      "description": "금속 스푼으로 30초간 일정하게 저어 완전히 용해시킨다.",
+      "prerequisites": ["step_1", "step_2"],
+      "target_tools": [
+        {
+          "ko_name": "스푼",
+          "visual_prompts": ["metal spoon", "spoon"],
+          "distinct_group": "solid_tool"
+        },
+        {
+          "ko_name": "머그컵",
+          "visual_prompts": ["white mug", "coffee mug", "ceramic cup"],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "mixing_zone",
+      "cautions": ["바닥에 분말이 뭉치지 않게 30초간 충분히 교반하세요"],
+      "required_metrics": [],
+      "timer_sec": 30.0,
+      "safety_reminders": [],
+      "completion_cue": "30초 교반을 마치고 스푼을 컵에서 꺼내 내려놓음"
+    },
+    {
+      "id": "step_4",
+      "order": 4,
+      "name": "관찰 기록",
+      "description": "용해 상태와 색상을 음성 메모로 남기고 연구노트를 확인한다.",
+      "prerequisites": ["step_3"],
+      "target_tools": [
+        {
+          "ko_name": "펜",
+          "visual_prompts": ["pen", "marker"],
+          "distinct_group": "writing_tool"
+        },
+        {
+          "ko_name": "연구노트",
+          "visual_prompts": ["notebook", "lab notebook"],
+          "distinct_group": "consumable"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["색상과 침전 여부를 '메모:'로 말씀해 주세요"],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "노트 확인 및 관찰 메모를 완료하고 펜을 내려놓음"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

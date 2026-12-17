@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HandLog Coach MVP - 작업대 대시보드</title>
+  <style>
+    :root {
+      --bg: #090d16;
+      --glass: rgba(9, 13, 22, 0.56);
+      --glass-strong: rgba(9, 13, 22, 0.84);
+      --glass-light: rgba(15, 23, 42, 0.42);
+      --border: rgba(148, 163, 184, 0.22);
+      --border-glow: rgba(56, 189, 248, 0.34);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.18);
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --info: #38bdf8;
+      --coach-w: 356px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: "Pretendard", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      background: var(--bg); color: var(--text);
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
+
+    /* ---------- Full-Viewport Smart Glasses AR Stage ---------- */
+    .video-wrap {
+      position: fixed; inset: 0; width: 100vw; height: 100vh;
+      background: radial-gradient(circle at 50% 42%, #131c2e 0%, #090d16 68%, #04070d 100%);
+      overflow: hidden; display: flex; align-items: center; justify-content: center;
+      z-index: 1;
+    }
+    #localVideo, #phonePreview {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+      transition: opacity 0.25s ease;
+    }
+    #localVideo.fit-contain, #phonePreview.fit-contain { object-fit: contain; }
+    #overlayCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 3;
+    }
+
+    /* Subtle smart-glass edge vignette + optical corner brackets */
+    .ar-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 4;
+      background:
+        linear-gradient(180deg, rgba(4, 7, 13, 0.42) 0%, transparent 14%, transparent 86%, rgba(4, 7, 13, 0.46) 100%);
+    }
+    .ar-corner {
+      position: fixed; width: 20px; height: 20px; pointer-events: none; z-index: 5;
+      border-color: rgba(56, 189, 248, 0.35); border-style: solid; opacity: 0.72;
+    }
+    .ar-corner.tl { top: 8px; left: 8px; border-width: 1.5px 0 0 1.5px; border-radius: 4px 0 0 0; }
+    .ar-corner.tr { top: 8px; right: 8px; border-width: 1.5px 1.5px 0 0; border-radius: 0 4px 0 0; }
+    .ar-corner.bl { bottom: 8px; left: 8px; border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 4px; }
+    .ar-corner.br { bottom: 8px; right: 8px; border-width: 0 1.5px 1.5px 0; border-radius: 0 0 4px 0; }
+
+    /* Standby overlay before camera/session starts */
+    #arStandby {
+      position: fixed; inset: 0; z-index: 6; pointer-events: none;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.3s ease;
+    }
+    body.session-live #arStandby { opacity: 0; pointer-events: none; }
+    .standby-card {
+      pointer-events: auto; text-align: center; max-width: 420px; width: calc(100vw - 48px);
+      padding: 24px 26px; border-radius: 18px;
+      background: rgba(9, 13, 22, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .standby-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.4px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.36); color: #6ee7b7;
+      margin-bottom: 10px;
+    }
+    .standby-card h2 { margin: 0 0 6px 0; font-size: 19px; font-weight: 800; letter-spacing: -0.3px; color: #f8fafc; }
+    .standby-card p { margin: 0 0 16px 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+    .standby-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+    /* ---------- Shared Glass Controls ---------- */
+    select, input, button {
+      background: rgba(15, 23, 42, 0.78); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 10px; font-size: 12.5px; font-family: inherit;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s, opacity 0.15s;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--info); }
+    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+    button:hover:not(:disabled) { border-color: rgba(148, 163, 184, 0.48); background: rgba(30, 41, 59, 0.88); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.primary {
+      background: linear-gradient(135deg, #10b981, #059669); color: #022c22;
+      border: 1px solid rgba(110, 231, 183, 0.5); font-weight: 700;
+    }
+    button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #34d399, #10b981); }
+    button.danger {
+      background: rgba(239, 68, 68, 0.85); color: #fff;
+      border: 1px solid rgba(252, 165, 165, 0.38);
+    }
+    button.danger:hover:not(:disabled) { background: #ef4444; }
+    button.ghost-toggle {
+      background: rgba(15, 23, 42, 0.52); border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #e2e8f0; border-radius: 999px; padding: 5px 11px; font-size: 12px;
+    }
+    button.ghost-toggle.is-on {
+      background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.55); color: #bae6fd;
+    }
+    button.active-tool { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .badge-ok { background: rgba(6, 78, 59, 0.72); border: 1px solid rgba(52, 211, 153, 0.42); color: #6ee7b7; }
+    .badge-warn { background: rgba(120, 53, 15, 0.72); border: 1px solid rgba(251, 191, 36, 0.42); color: #fde68a; }
+    .badge-info { background: rgba(12, 74, 110, 0.72); border: 1px solid rgba(56, 189, 248, 0.38); color: #7dd3fc; }
+
+    /* ---------- Top-Left Minimal Floating Smart-Glass Dock ---------- */
+    #topLeftDock {
+      position: fixed; top: 14px; left: 16px; z-index: 35;
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+      max-width: calc(100vw - 210px);
+      padding: 6px 10px; border-radius: 999px;
+      background: rgba(9, 13, 22, 0.86);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
+    }
+    .brand-title {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 13.5px; font-weight: 800; letter-spacing: -0.2px;
+      color: #6ee7b7; padding: 0 4px 0 4px; white-space: nowrap;
+    }
+    .brand-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 10px var(--accent);
+    }
+    .dock-sep { width: 1px; height: 16px; background: rgba(148, 163, 184, 0.24); }
+    #topLeftDock button.pill-act { border-radius: 999px; padding: 5px 11px; font-size: 12px; }
+    .mic-mini { display: inline-flex; align-items: center; gap: 5px; }
+    #micMeter { width: 42px; height: 9px; accent-color: var(--accent); }
+    #lastStt {
+      font-size: 11px; color: #7dd3fc; max-width: 155px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ---------- Collapsible Top-Left Settings Drawer ---------- */
+    #settingsDrawer {
+      position: fixed; top: 62px; left: 16px; z-index: 34;
+      width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 82px);
+      overflow-y: auto; padding: 14px 16px; border-radius: 16px;
+      background: rgba(9, 13, 22, 0.90);
+      border: 1px solid rgba(56, 189, 248, 0.24);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.6);
+      transform-origin: top left;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #settingsDrawer.is-hidden {
+      opacity: 0; transform: translateY(-8px) scale(0.98);
+      pointer-events: none; visibility: hidden;
+    }
+    .drawer-sec {
+      padding: 10px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .drawer-sec:first-child { padding-top: 2px; }
+    .drawer-sec:last-child { border-bottom: none; padding-bottom: 2px; }
+    .drawer-sec-title {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+      color: var(--info); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+    .cfg-field { display: flex; flex-direction: column; gap: 4px; }
+    .cfg-field.full { grid-column: 1 / -1; }
+    .cfg-field span.lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .cfg-field select { width: 100%; }
+    .cfg-inline { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .drawer-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .drawer-nav a {
+      color: #93c5fd; text-decoration: none; font-size: 12px; font-weight: 600;
+      padding: 4px 9px; border-radius: 999px; background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+    }
+    .drawer-nav a:hover { background: rgba(56, 189, 248, 0.22); }
+    .telemetry {
+      display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--muted);
+    }
+
+    /* ---------- Top-Right Toggle Pill + Translucent Floating Coach Drawer ---------- */
+    #topRightToggleWrap {
+      position: fixed; top: 14px; right: 16px; z-index: 35;
+      display: flex; align-items: center; gap: 6px;
+    }
+    #btnToggleCoach {
+      padding: 7px 13px; border-radius: 999px;
+      background: rgba(9, 13, 22, 0.86);
+      border: 1px solid var(--border); color: var(--text); font-size: 12.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #btnToggleCoach.is-on {
+      border-color: rgba(16, 185, 129, 0.48); background: rgba(6, 78, 59, 0.48); color: #d1fae5;
+    }
+    #coachStepPill {
+      font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.22); color: #6ee7b7;
+    }
+
+    #coachDrawer {
+      position: fixed; top: 58px; right: 16px; bottom: 16px; z-index: 28;
+      width: min(var(--coach-w), calc(100vw - 32px));
+      padding: 13px; border-radius: 16px;
+      background: rgba(9, 13, 22, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex; flex-direction: column; overflow: hidden;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    #coachDrawer.is-hidden {
+      transform: translateX(calc(100% + 28px)); opacity: 0; pointer-events: none;
+    }
+    .panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .panel-head strong { font-size: 12.5px; letter-spacing: 0.2px; color: #e2e8f0; }
+
+    .step-list { list-style: none; padding: 0; margin: 0 0 10px 0; max-height: 39%; overflow-y: auto; }
+    .step-item {
+      padding: 7px 9px; border-radius: 10px; margin-bottom: 5px; font-size: 12px;
+      background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(148, 163, 184, 0.16);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    }
+    .step-item.active {
+      border-color: rgba(16, 185, 129, 0.65); background: rgba(16, 185, 129, 0.18);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.14);
+    }
+    .step-item.done { border-color: rgba(34, 197, 94, 0.32); opacity: 0.78; }
+    .step-item.omitted { border-color: rgba(245, 158, 11, 0.6); background: rgba(245, 158, 11, 0.16); }
+
+    #qaCitationBox {
+      background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.45);
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; display: none; font-size: 11.5px;
+    }
+    .feed { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 3px; }
+    .msg {
+      padding: 8px 10px; border-radius: 10px; font-size: 12px;
+      border-left: 3px solid var(--info); background: rgba(9, 13, 22, 0.56);
+      border-top: 1px solid rgba(148, 163, 184, 0.1);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+    }
+    .msg.screen-only { border-left-color: var(--muted); opacity: 0.88; }
+    .msg.confirm { border-left-color: var(--warn); background: rgba(120, 53, 15, 0.34); }
+    .msg.qa { border-left-color: var(--accent); background: rgba(6, 78, 59, 0.32); }
+    .msg .cite { font-size: 10.5px; color: var(--info); margin-top: 4px; }
+    .voice-bar { display: flex; gap: 5px; margin-top: 8px; }
+    .voice-bar input { flex: 1; background: rgba(9, 13, 22, 0.64); font-size: 12px; }
+    .quick-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .quick-btns button {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px;
+      background: rgba(9, 13, 22, 0.58); border-color: rgba(148, 163, 184, 0.22);
+    }
+
+    /* ---------- Pure Smart-Glass AR Overlays (HUD / Toast / Wiring PiP / Confirm) ---------- */
+    #visualGuideHud {
+      position: fixed; top: 60px; right: 18px; left: auto;
+      display: none; flex-direction: column; align-items: flex-end; gap: 3px; z-index: 12;
+      max-width: 46vw; padding: 4px 6px; text-align: right;
+      background: transparent; border: none; box-shadow: none; pointer-events: none;
+      opacity: 0.9;
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75);
+      transition: right 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.coach-open #visualGuideHud { right: calc(var(--coach-w) + 32px); max-width: 36vw; }
+    #visualGuideHud.all-done .hud-title { color: #6ee7b7; }
+    .hud-top { display: flex; align-items: baseline; gap: 7px; justify-content: flex-end; flex-wrap: wrap; }
+    .hud-chip { color: #34d399; font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; }
+    .hud-title { font-size: 14.5px; font-weight: 800; color: rgba(248, 250, 252, 0.96); letter-spacing: -0.2px; }
+    .hud-next { font-size: 12px; color: rgba(186, 230, 253, 0.92); white-space: nowrap; }
+    .hud-bar-bg { width: 170px; height: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); overflow: hidden; margin-top: 2px; }
+    .hud-bar-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #38bdf8, #10b981); transition: width 0.14s linear; }
+
+    #stepDoneToast {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+      display: none; z-index: 30; padding: 6px 14px; border-radius: 999px;
+      background: rgba(6, 78, 59, 0.78); backdrop-filter: blur(12px);
+      border: 1px solid rgba(52, 211, 153, 0.55); color: #ecfdf5;
+      font-size: 12.5px; font-weight: 700; pointer-events: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    }
+
+    #schematicPip {
+      position: fixed; bottom: 16px; right: 18px; width: auto; max-width: 230px;
+      display: none; flex-direction: column; align-items: flex-end; gap: 3px; z-index: 12;
+      padding: 4px 6px; background: transparent; border: none; box-shadow: none;
+      font-size: 11px; color: rgba(241, 245, 249, 0.92); text-align: right;
+      pointer-events: none; opacity: 0.88;
+      text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75);
+      transition: right 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.coach-open #schematicPip { right: calc(var(--coach-w) + 32px); }
+    #schematicPip .pip-head { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; font-weight: 700; color: rgba(125, 211, 252, 0.95); font-size: 11px; }
+    #schematicPip ul { list-style: none; margin: 0; padding-left: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.3; }
+    #schematicPip svg { width: 168px; max-width: 100%; height: auto; border-radius: 8px; background: rgba(9, 13, 22, 0.54); border: 1px solid rgba(56, 189, 248, 0.28); opacity: 0.88; }
+
+    #confirmBanner {
+      position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%); z-index: 31;
+      max-width: min(460px, calc(100vw - 32px));
+      background: rgba(120, 53, 15, 0.78); backdrop-filter: blur(16px);
+      border: 1px solid rgba(251, 191, 36, 0.65); border-radius: 14px;
+      padding: 11px 16px; display: none; font-size: 13px; text-align: center;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    #screenOnlyBanner {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(9, 13, 22, 0.76); border: 1px solid rgba(56, 189, 248, 0.45); color: #e0f2fe;
+      padding: 7px 16px; border-radius: 999px; font-size: 13px; display: none; z-index: 20;
+      max-width: min(76vw, 680px); text-align: center; backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 760px) {
+      .cfg-grid { grid-template-columns: 1fr; }
+      body.coach-open #visualGuideHud, body.coach-open #schematicPip { opacity: 0; }
+    }
+  </style>
+</head>
+<body class="coach-open">
+  <!-- Full-Viewport Smart Glasses AR Camera Stage -->
+  <div class="video-wrap" id="arStage">
+    <video id="localVideo" autoplay playsinline muted></video>
+    <img id="phonePreview" style="display:none;" alt="phone stream" />
+    <canvas id="overlayCanvas"></canvas>
+  </div>
+  <div class="ar-vignette"></div>
+  <div class="ar-corner tl"></div>
+  <div class="ar-corner tr"></div>
+  <div class="ar-corner bl"></div>
+  <div class="ar-corner br"></div>
+
+  <!-- Clean Standby Overlay (auto-hides once session starts) -->
+  <div id="arStandby">
+    <div class="standby-card ar-chrome">
+      <h2>HandLog Coach MVP</h2>
+      <p>실시간 AR 코파일럿<br/>세션을 시작하면 카메라 화면이 전체 화면으로 전환됩니다.</p>
+      <div class="standby-actions">
+        <button class="primary" type="button" onclick="document.getElementById('btnStart').click()">▶ AR 세션 시작</button>
+        <button type="button" onclick="toggleSettingsDrawer(true)">⚙ SOP · 카메라 설정</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Left Minimal Floating Smart-Glass Dock -->
+  <div id="topLeftDock" class="ar-chrome">
+    <span class="brand-title"><span class="brand-dot"></span>HandLog Coach MVP</span>
+    <button id="btnToggleSettings" class="ghost-toggle" type="button" title="상세 설정 패널 열기/닫기">⚙ 설정</button>
+    <span class="dock-sep"></span>
+    <button id="btnStart" class="primary pill-act">▶ 시작</button>
+    <button id="btnStop" class="danger pill-act" disabled>■ 종료</button>
+    <button id="btnMic" class="pill-act" disabled>🎤 마이크</button>
+    <span class="mic-mini">
+      <meter id="micMeter" min="0" max="0.15" value="0"></meter>
+      <span id="lastStt"></span>
+    </span>
+    <span id="statusBadge" class="badge badge-info">대기 중</span>
+  </div>
+
+  <!-- Collapsible Top-Left Settings Drawer (100% hidden when toggle is OFF) -->
+  <div id="settingsDrawer" class="ar-chrome is-hidden">
+    <div class="drawer-sec">
+      <div class="drawer-sec-title">
+        <span>작업 SOP · 카메라</span>
+        <span id="sessionIdLabel" style="font-size:11px;color:var(--muted);font-weight:500;"></span>
+      </div>
+      <div class="cfg-grid">
+        <div class="cfg-field full">
+          <span class="lbl">SOP 시나리오</span>
+          <select id="sopSelect"></select>
+        </div>
+        <div class="cfg-field full">
+          <span class="lbl">카메라 입력</span>
+          <div class="cfg-inline" style="flex-wrap:nowrap;">
+            <select id="cameraSelect" style="flex:1;"><option value="phone_remote">원격 폰(/phone) 수신</option></select>
+            <button id="btnRefreshCam" type="button" title="연결된 웹캠·폰캠 목록 다시 검색">🔄</button>
+          </div>
+        </div>
+        <div class="cfg-field">
+          <span class="lbl">이전 비교 세션</span>
+          <select id="prevSessionSelect"><option value="">없음 (신규)</option></select>
+        </div>
+        <div class="cfg-field">
+          <span class="lbl">모델 설정(티어)</span>
+          <select id="tierSelect">
+            <option value="unified" selected>통합 (Qwen3.6 선탐지 → SAM 2.1 AR 추적)</option>
+            <option value="hub">허브급 (①+② 2B vLLM)</option>
+            <option value="upper">상한 (①+②+③)</option>
+            <option value="phone">폰급 (①만)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-sec">
+      <div class="drawer-sec-title"><span>음성 코칭 (Supertonic-3 로컬 TTS) · AR 가이딩</span></div>
+      <div class="cfg-inline">
+        <label><input type="checkbox" id="ttsEnabledCheck" checked /> 오프라인 TTS</label>
+        <select id="ttsVoiceSelect" title="로컬 Supertonic-3 음성 선택">
+          <option value="F1" selected>Supertonic F1 (여성)</option>
+          <option value="F2">Supertonic F2 (여성2)</option>
+          <option value="F3">Supertonic F3 (여성3)</option>
+          <option value="M1">Supertonic M1 (남성)</option>
+          <option value="M2">Supertonic M2 (남성2)</option>
+          <option value="browser">브라우저 기본 TTS</option>
+        </select>
+        <button id="btnTestTts" type="button">🔊 TTS 테스트</button>
+        <label><input type="checkbox" id="visualGuideCheck" checked /> 비주얼 가이딩</label>
+      </div>
+    </div>
+
+    <div class="drawer-sec">
+      <div class="drawer-sec-title"><span>고급 모드 · 보정 도구</span></div>
+      <div class="cfg-grid" style="margin-bottom:8px;">
+        <div class="cfg-field">
+          <span class="lbl">사용자 모드</span>
+          <select id="userModeSelect">
+            <option value="research">연구 모드 (누락질문 기본 OFF)</option>
+            <option value="onboarding">신입 교육 모드 (누락질문 ON)</option>
+          </select>
+        </div>
+        <div class="cfg-field">
+          <span class="lbl">실험 회차</span>
+          <select id="runModeSelect">
+            <option value="full_guidance">2회차: 가이딩 ON</option>
+            <option value="silent_record">1회차: 무가이딩(추적·기록만)</option>
+          </select>
+        </div>
+      </div>
+      <div class="cfg-inline" style="margin-bottom:8px;">
+        <label><input type="checkbox" id="allowOmissionCheck" /> 누락 질문 강제 ON</label>
+        <label><input type="checkbox" id="ramOnlyCheck" /> 원본영상 미저장(RAM-only)</label>
+      </div>
+      <div class="cfg-inline">
+        <button id="btnResetTargets" title="책상 위 타깃 물체 기준을 다시 잡습니다" disabled>타깃 재설정</button>
+        <button id="btnDrawerCal" title="고정 캠 사용 시 서랍 4모서리를 직접 클릭해 고정합니다" disabled>서랍 4점 고정</button>
+        <button id="btnBenchRoi" title="파란 작업 매트 영역만 인식하도록 2점 클릭으로 제한합니다" disabled>작업 매트 ROI</button>
+        <button id="btnHazardZone" title="우측 아래 인두기 위험 구역을 2점 클릭으로 직접 조정합니다" disabled>인두 위험구역</button>
+        <button id="btnVlmCheck" title="현재 화면을 로컬 VLM(Tier 2)으로 즉시 점검합니다" disabled>⚡ VLM 점검</button>
+      </div>
+    </div>
+
+    <div class="drawer-sec">
+      <div class="drawer-sec-title"><span>실시간 텔레메트리</span><span id="privacyBadge" class="badge badge-ok">0 byte</span></div>
+      <div class="telemetry">
+        <span>단계: <strong id="telStep" style="color:var(--accent)">-</strong></span>
+        <span>확신도: <strong id="telConf">0%</strong></span>
+        <span>타이머: <strong id="telTimer" style="color:var(--warn)">-</strong></span>
+        <span>손: <strong id="telHand">-</strong></span>
+        <span>도구: <strong id="telTools">-</strong></span>
+        <span>지연: <strong id="telLat">0ms</strong></span>
+        <span>호출(②/③/④): <strong id="telCalls">0 / 0 / 0</strong></span>
+      </div>
+    </div>
+
+    <div class="drawer-sec">
+      <div class="drawer-sec-title"><span>페이지 이동</span></div>
+      <nav class="drawer-nav">
+        <a href="/">작업대</a>
+        <a href="/sop">SOP 변환/확인</a>
+        <a href="/phone">폰 카메라 송신</a>
+        <a href="/label">영상 라벨링</a>
+        <a href="/review">사후 검토/내보내기</a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Top-Right Toggle Pill for Translucent SOP & Coach Glass Panel -->
+  <div id="topRightToggleWrap" class="ar-chrome">
+    <button id="btnToggleCoach" class="is-on" type="button" title="우측 투명 SOP · 코치 패널 열기/닫기">
+      📋 단계 · 코치 <span id="coachStepPill">대기</span>
+    </button>
+  </div>
+
+  <!-- Right-Side Translucent Glass Panel (SOP Progress + Live AI Coach Feed) -->
+  <aside id="coachDrawer" class="ar-chrome">
+    <div class="panel-head">
+      <strong>SOP 단계 진행</strong>
+      <a id="reviewLink" href="/review" style="font-size:11.5px;color:var(--info);display:none;">사후 검토/노트 →</a>
+    </div>
+    <ul id="stepList" class="step-list"></ul>
+
+    <div id="qaCitationBox">
+      <div id="qaAnswerText" style="font-weight:700;color:var(--text);"></div>
+      <div id="qaCiteText" style="color:var(--info);margin-top:3px;"></div>
+    </div>
+
+    <div class="panel-head" style="margin-top:2px;">
+      <strong>실시간 가이딩 · Q&A</strong>
+    </div>
+    <div id="guidanceFeed" class="feed"></div>
+
+    <div class="voice-bar">
+      <input id="voiceInput" type="text" placeholder="음성 대신 입력 (예: 완료, 다음 단계, 어디 있어?)" />
+      <button id="btnSendVoice">전송</button>
+    </div>
+    <div class="quick-btns">
+      <button onclick="quickVoice('완료')">✓ 완료</button>
+      <button onclick="quickVoice('다음 단계')">다음 단계</button>
+      <button onclick="quickVoice('확인해줘')">VLM 점검</button>
+      <button onclick="quickVoice('이거 왜 해?')">이거 왜 해?</button>
+      <button onclick="quickVoice('네 바꿨어요')">네 바꿨어요</button>
+    </div>
+  </aside>
+
+  <!-- Floating Smart-Glass AR HUD Elements (over full-screen camera) -->
+  <div id="visualGuideHud">
+    <div class="hud-top">
+      <span id="hudChip" class="hud-chip">1/5</span>
+      <span id="hudTitle" class="hud-title">대기 중</span>
+    </div>
+    <span id="hudNext" class="hud-next"></span>
+    <div class="hud-bar-bg"><div id="hudBarFill" class="hud-bar-fill"></div></div>
+  </div>
+  <div id="stepDoneToast"></div>
+  <div id="schematicPip">
+    <div class="pip-head">
+      <span id="pipTitle">회로도 · 핀 가이드</span>
+      <span id="pipPhaseBadge" style="font-size:10px;color:#6ee7b7;"></span>
+    </div>
+    <div id="pipSvgWrap"></div>
+    <ul id="pipList"></ul>
+  </div>
+  <div id="confirmBanner" class="ar-chrome">
+    <div id="confirmText" style="font-weight:700;margin-bottom:8px;"></div>
+    <div style="display:flex;gap:8px;justify-content:center;">
+      <button class="primary" style="font-size:12px;padding:5px 12px;" onclick="respondConfirm(true)">👍 예 / 완료했어요</button>
+      <button class="danger" style="font-size:12px;padding:5px 12px;" onclick="respondConfirm(false)">👎 아니요</button>
+    </div>
+  </div>
+  <div id="screenOnlyBanner"></div>
+
+  <script>
+    let currentSessionId = null;
+    let currentSop = null;
+    let wsDash = null;
+    let wsIngest = null;
+    let mediaStream = null;
+    let frameTimer = null;
+    let audioCtx = null;
+    let micActive = false;
+    let captureCanvas = document.createElement("canvas");
+    let captureCtx = captureCanvas.getContext("2d");
+
+    let ttsSpeaking = false;
+    let ttsMuteUntilMs = 0;
+    let captureActive = false;
+    let currentRunMode = "full_guidance";
+    let emaRttMs = 40;
+    let lastStepsKey = "";
+    let lastHudStepId = null;
+    let toastTimer = null;
+    const overlayState = {
+      boxes: [],
+      tools: [],
+      hands: [],
+      heldByHand: {},
+      liftedTools: [],
+      drawerOverlay: null,
+      unifiedOverlay: null,
+      hazardOverlays: [],
+      workspaceRoi: null,
+      trackerState: null,
+      recvMs: 0,
+      handKinematics: {},
+      drawerKinematics: {},
+      arrowKinematics: {},
+      rafId: null,
+      clickMode: "target", // "target" | "drawer_cal" | "roi"
+      tempClicks: [],
+    };
+
+    const SCHEMATIC_SVGS = {
+      arduino_place: `
+        <svg viewBox="0 0 260 112" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="244" height="96" rx="8" fill="#0f2942" stroke="#38bdf8" stroke-dasharray="5 3" stroke-width="1.5"/>
+          <text x="130" y="22" fill="#7dd3fc" font-size="9.5" text-anchor="middle" font-weight="bold">파란 작업 매트 위 배치</text>
+          <rect x="24" y="34" width="90" height="58" rx="6" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.5"/>
+          <rect x="18" y="45" width="12" height="16" rx="2" fill="#94a3b8"/>
+          <text x="69" y="61" fill="#f8fafc" font-size="10" text-anchor="middle" font-weight="bold">Arduino UNO</text>
+          <text x="69" y="75" fill="#bae6fd" font-size="8.5" text-anchor="middle">USB ← 왼쪽</text>
+          <rect x="136" y="34" width="100" height="58" rx="5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="142" y1="42" x2="230" y2="42" stroke="#ef4444" stroke-width="1.6"/>
+          <line x1="142" y1="84" x2="230" y2="84" stroke="#2563eb" stroke-width="1.6"/>
+          <text x="186" y="66" fill="#0f172a" font-size="10" text-anchor="middle" font-weight="bold">브레드보드</text>
+        </svg>`,
+      arduino_sensor_led: `
+        <svg viewBox="0 0 260 116" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="14" width="240" height="92" rx="6" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="16" y1="24" x2="244" y2="24" stroke="#ef4444" stroke-width="2"/>
+          <line x1="16" y1="96" x2="244" y2="96" stroke="#2563eb" stroke-width="2"/>
+          <rect x="30" y="34" width="102" height="36" rx="5" fill="#0284c7" stroke="#0369a1" stroke-width="1.5"/>
+          <circle cx="56" cy="52" r="11" fill="#cbd5e1" stroke="#334155" stroke-width="1.5"/>
+          <circle cx="106" cy="52" r="11" fill="#cbd5e1" stroke="#334155" stroke-width="1.5"/>
+          <text x="81" y="83" fill="#0f172a" font-size="8.5" text-anchor="middle" font-weight="bold">VCC · Trig · Echo · GND</text>
+          <circle cx="196" cy="50" r="11" fill="#22c55e" stroke="#15803d" stroke-width="1.6"/>
+          <line x1="191" y1="61" x2="191" y2="84" stroke="#ef4444" stroke-width="2.2"/>
+          <line x1="201" y1="61" x2="201" y2="77" stroke="#334155" stroke-width="2.2"/>
+          <text x="196" y="92" fill="#0f172a" font-size="8.5" text-anchor="middle" font-weight="bold">LED (+긴다리 / -짧은다리)</text>
+        </svg>`,
+      arduino_wiring: `
+        <svg viewBox="0 0 260 124" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="12" width="84" height="100" rx="6" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.4"/>
+          <text x="52" y="27" fill="#f8fafc" font-size="9.5" text-anchor="middle" font-weight="bold">Arduino UNO</text>
+          <text x="86" y="44" fill="#fca5a5" font-size="8.5" text-anchor="end">5V ●</text>
+          <text x="86" y="59" fill="#cbd5e1" font-size="8.5" text-anchor="end">GND ●</text>
+          <text x="86" y="74" fill="#fde047" font-size="8.5" text-anchor="end">D9 ●</text>
+          <text x="86" y="89" fill="#86efac" font-size="8.5" text-anchor="end">D10 ●</text>
+          <text x="86" y="104" fill="#93c5fd" font-size="8.5" text-anchor="end">D13 ●</text>
+          <rect x="164" y="12" width="86" height="100" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+          <text x="207" y="27" fill="#f8fafc" font-size="9.5" text-anchor="middle" font-weight="bold">브레드보드</text>
+          <text x="172" y="44" fill="#fca5a5" font-size="8.5">● +5V / VCC</text>
+          <text x="172" y="59" fill="#cbd5e1" font-size="8.5">● GND 라인</text>
+          <text x="172" y="74" fill="#fde047" font-size="8.5">● HC-SR04 Trig</text>
+          <text x="172" y="89" fill="#86efac" font-size="8.5">● HC-SR04 Echo</text>
+          <text x="172" y="104" fill="#93c5fd" font-size="8.5">● LED(+) 저항</text>
+          <line x1="92" y1="41" x2="166" y2="41" stroke="#ef4444" stroke-width="2.2"/>
+          <line x1="92" y1="56" x2="166" y2="56" stroke="#94a3b8" stroke-width="2.2"/>
+          <line x1="92" y1="71" x2="166" y2="71" stroke="#eab308" stroke-width="2.2"/>
+          <line x1="92" y1="86" x2="166" y2="86" stroke="#22c55e" stroke-width="2.2"/>
+          <line x1="92" y1="101" x2="166" y2="101" stroke="#3b82f6" stroke-width="2.2"/>
+        </svg>`,
+      arduino_safety: `
+        <svg viewBox="0 0 260 88" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="244" height="72" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+          <text x="130" y="28" fill="#fde68a" font-size="11" text-anchor="middle" font-weight="bold">⚠ 전원 연결 전 3초 안전 점검</text>
+          <text x="22" y="48" fill="#fef3c7" font-size="9.5">1. 빨강(5V) ↔ 검정(GND) 합선(쇼트) 없음</text>
+          <text x="22" y="65" fill="#fef3c7" font-size="9.5">2. 초음파센서 VCC/GND · LED 극성 확인</text>
+        </svg>`,
+      led_mvp_place: `
+        <svg viewBox="0 0 260 104" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="244" height="88" rx="8" fill="#0f2942" stroke="#38bdf8" stroke-dasharray="5 3" stroke-width="1.4"/>
+          <text x="130" y="22" fill="#7dd3fc" font-size="9.5" text-anchor="middle" font-weight="bold">작업대에 보드 2개 나란히 배치</text>
+          <rect x="24" y="32" width="88" height="54" rx="6" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.5"/>
+          <rect x="18" y="44" width="10" height="16" rx="2" fill="#94a3b8"/>
+          <text x="68" y="58" fill="#f8fafc" font-size="9.5" text-anchor="middle" font-weight="bold">Arduino UNO</text>
+          <text x="68" y="72" fill="#bae6fd" font-size="8" text-anchor="middle">왼쪽 배치</text>
+          <rect x="134" y="32" width="104" height="54" rx="5" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="140" y1="40" x2="232" y2="40" stroke="#ef4444" stroke-width="1.4"/>
+          <line x1="140" y1="78" x2="232" y2="78" stroke="#2563eb" stroke-width="1.4"/>
+          <text x="186" y="62" fill="#0f172a" font-size="9.5" text-anchor="middle" font-weight="bold">브레드보드</text>
+        </svg>`,
+      led_mvp_insert: `
+        <svg viewBox="0 0 260 110" xmlns="http://www.w3.org/2000/svg">
+          <rect x="16" y="12" width="228" height="86" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+          <line x1="22" y1="22" x2="238" y2="22" stroke="#ef4444" stroke-width="1.6"/>
+          <line x1="22" y1="88" x2="238" y2="88" stroke="#2563eb" stroke-width="1.6"/>
+          <circle cx="130" cy="44" r="13" fill="#22c55e" stroke="#15803d" stroke-width="2"/>
+          <line x1="122" y1="57" x2="122" y2="80" stroke="#ef4444" stroke-width="2.6"/>
+          <line x1="138" y1="57" x2="138" y2="72" stroke="#334155" stroke-width="2.6"/>
+          <text x="86" y="74" fill="#dc2626" font-size="9" font-weight="bold">긴 다리(+)</text>
+          <text x="146" y="74" fill="#1e293b" font-size="9" font-weight="bold">짧은 다리(-)</text>
+          <text x="130" y="94" fill="#0f172a" font-size="8.5" text-anchor="middle" font-weight="bold">서로 다른 번호 행에 수직으로 꽂기</text>
+        </svg>`,
+      led_mvp_gnd: `
+        <svg viewBox="0 0 260 106" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="12" width="84" height="82" rx="6" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.4"/>
+          <text x="52" y="28" fill="#f8fafc" font-size="9.5" text-anchor="middle" font-weight="bold">Arduino UNO</text>
+          <text x="86" y="54" fill="#fde047" font-size="9.5" text-anchor="end" font-weight="bold">GND ●</text>
+          <text x="86" y="76" fill="#94a3b8" font-size="8.5" text-anchor="end">D13 ○</text>
+          <rect x="164" y="12" width="86" height="82" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+          <text x="207" y="27" fill="#0f172a" font-size="9.5" text-anchor="middle" font-weight="bold">브레드보드</text>
+          <circle cx="222" cy="60" r="9" fill="#22c55e" stroke="#15803d" stroke-width="1.6"/>
+          <text x="172" y="54" fill="#0f172a" font-size="9" font-weight="bold">● LED (-)</text>
+          <text x="172" y="76" fill="#64748b" font-size="8.5">○ LED (+)</text>
+          <line x1="92" y1="51" x2="166" y2="51" stroke="#facc15" stroke-width="3.2"/>
+          <text x="129" y="45" fill="#fde047" font-size="8.5" text-anchor="middle" font-weight="bold">1번 선 (검정)</text>
+        </svg>`,
+      led_mvp_d13: `
+        <svg viewBox="0 0 260 106" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="12" width="84" height="82" rx="6" fill="#0369a1" stroke="#7dd3fc" stroke-width="1.4"/>
+          <text x="52" y="28" fill="#f8fafc" font-size="9.5" text-anchor="middle" font-weight="bold">Arduino UNO</text>
+          <text x="86" y="52" fill="#94a3b8" font-size="8.5" text-anchor="end">GND ✓</text>
+          <text x="86" y="76" fill="#fca5a5" font-size="9.5" text-anchor="end" font-weight="bold">D13 ●</text>
+          <rect x="164" y="12" width="86" height="82" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+          <text x="207" y="27" fill="#0f172a" font-size="9.5" text-anchor="middle" font-weight="bold">브레드보드</text>
+          <circle cx="222" cy="60" r="9" fill="#22c55e" stroke="#15803d" stroke-width="1.6"/>
+          <text x="172" y="52" fill="#64748b" font-size="8.5">✓ LED (-)</text>
+          <text x="172" y="76" fill="#dc2626" font-size="9" font-weight="bold">● LED (+)</text>
+          <line x1="92" y1="49" x2="166" y2="49" stroke="#64748b" stroke-width="2" stroke-dasharray="4 3"/>
+          <line x1="92" y1="73" x2="166" y2="73" stroke="#ef4444" stroke-width="3.2"/>
+          <text x="129" y="67" fill="#fca5a5" font-size="8.5" text-anchor="middle" font-weight="bold">2번 선 (빨강)</text>
+        </svg>`,
+      led_mvp_safety: `
+        <svg viewBox="0 0 260 94" xmlns="http://www.w3.org/2000/svg">
+          <rect x="8" y="8" width="244" height="78" rx="8" fill="#451a03" stroke="#f59e0b" stroke-width="1.6"/>
+          <text x="130" y="26" fill="#fde68a" font-size="10.5" text-anchor="middle" font-weight="bold">⚠ 최종 배선 점검 (2가닥 확인)</text>
+          <text x="20" y="45" fill="#fef3c7" font-size="9">1. GND ↔ LED 짧은 다리(-) / D13 ↔ 긴 다리(+)</text>
+          <text x="20" y="62" fill="#fef3c7" font-size="9">2. 두 선이 같은 행에 겹치지 않았는지 확인</text>
+          <text x="20" y="78" fill="#fed7aa" font-size="8.5">* 실제 USB 점등 시 220Ω 저항 직렬 연결 권장</text>
+        </svg>`,
+    };
+
+    function normalizeKoreanTtsText(text) {
+      let s = String(text || "").trim();
+      if (!s) return "";
+      const sino = ["영","일","이","삼","사","오","육","칠","팔","구","십","십일","십이","십삼","십사","십오","십육","십칠","십팔","십구","이십"];
+      const pinKo = (n) => { const v = parseInt(n, 10); return (v >= 0 && v < sino.length) ? sino[v] : n; };
+      s = s.replace(/[✓✔⚠🔒🔓🎯⚡🔍➜👍👎🎤🔴🟢🔵🟡✅❌⚙⏳🤖📌•]+/g, " ");
+      s = s.replace(/\(\s*\+\s*\/\s*-\s*\)/g, " 플러스 마이너스 ")
+           .replace(/\(\s*\+\s*극\s*\)/g, " 플러스 극 ")
+           .replace(/\(\s*-\s*극\s*\)/g, " 마이너스 극 ")
+           .replace(/\(\s*\+\s*\)/g, " 플러스 ")
+           .replace(/\(\s*-\s*\)/g, " 마이너스 ")
+           .replace(/\+극/g, "플러스 극")
+           .replace(/-극/g, "마이너스 극")
+           .replace(/\s*→\s*/g, "에서 ")
+           .replace(/\s*↔\s*/g, "와 ")
+           .replace(/\s*·\s*/g, " ")
+           .replace(/(\S)\/(\S)/g, "$1 $2");
+      s = s.replace(/(?<![A-Za-z0-9])D(\d{1,2})(?![A-Za-z0-9])/g, (_, n) => `디 ${pinKo(n)}`)
+           .replace(/(?<![A-Za-z0-9])A(\d{1,2})(?![A-Za-z0-9])/g, (_, n) => `에이 ${pinKo(n)}`);
+      const dict = [
+        [/(?<![A-Za-z])Wi-?Fi(?![A-Za-z])/gi, "와이파이"],
+        [/(?<![A-Za-z0-9])3\.3V(?![A-Za-z0-9])/gi, "삼점삼 볼트"],
+        [/(?<![A-Za-z0-9])3V3(?![A-Za-z0-9])/gi, "삼점삼 볼트"],
+        [/(?<![A-Za-z0-9])5V(?![A-Za-z0-9])/gi, "오 볼트"],
+        [/(?<![A-Za-z])LED(?![A-Za-z])/gi, "엘이디"],
+        [/(?<![A-Za-z])RGB(?![A-Za-z])/gi, "알지비"],
+        [/(?<![A-Za-z])GND(?![A-Za-z])/gi, "그라운드"],
+        [/(?<![A-Za-z])VCC(?![A-Za-z])/gi, "브이씨씨"],
+        [/(?<![A-Za-z])VIN(?![A-Za-z])/gi, "브이인"],
+        [/(?<![A-Za-z])USB(?![A-Za-z])/gi, "유에스비"],
+        [/(?<![A-Za-z])UNO(?![A-Za-z])/gi, "우노"],
+        [/(?<![A-Za-z])PCB(?![A-Za-z])/gi, "피씨비"],
+        [/(?<![A-Za-z])PWM(?![A-Za-z])/gi, "피더블유엠"],
+        [/(?<![A-Za-z])GPIO(?![A-Za-z])/gi, "지피아이오"],
+        [/(?<![A-Za-z])VLM(?![A-Za-z])/gi, "브이엘엠"],
+        [/(?<![A-Za-z])SOP(?![A-Za-z])/gi, "에스오피"],
+        [/(?<![A-Za-z])MVP(?![A-Za-z])/gi, "엠브이피"],
+        [/(?<![A-Za-z])TTS(?![A-Za-z])/gi, "티티에스"],
+        [/(?<![A-Za-z])STT(?![A-Za-z])/gi, "에스티티"],
+        [/(\d)\s*kΩ/g, "$1 킬로옴"],
+        [/(\d)\s*Ω/g, "$1 옴"],
+        [/(\d)\s*mA(?![A-Za-z])/g, "$1 밀리암페어"],
+      ];
+      for (const [re, rep] of dict) s = s.replace(re, rep);
+      return s.replace(/\(\s*\)/g, "").replace(/\s{2,}/g, " ").trim();
+    }
+
+    let currentTtsAudio = null;
+    let currentTtsAudioUrl = null;
+    let ttsQueue = [];
+    let ttsQueueRunning = false;
+    let currentTtsSpoken = "";
+    let ttsQueueGen = 0;
+
+    function clearTtsQueue() {
+      ttsQueueGen += 1;
+      for (const item of ttsQueue) {
+        if (item.abortCtrl) {
+          try { item.abortCtrl.abort(); } catch (_) {}
+        }
+      }
+      ttsQueue = [];
+      currentTtsSpoken = "";
+      if (currentTtsAudio) {
+        try { currentTtsAudio.pause(); currentTtsAudio.src = ""; } catch (_) {}
+        currentTtsAudio = null;
+      }
+      if (currentTtsAudioUrl) {
+        try { URL.revokeObjectURL(currentTtsAudioUrl); } catch (_) {}
+        currentTtsAudioUrl = null;
+      }
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      ttsSpeaking = false;
+      ttsQueueRunning = false;
+    }
+
+    function playBrowserTtsAsync(spokenText, gen) {
+      return new Promise((resolve) => {
+        if (!("speechSynthesis" in window) || gen !== ttsQueueGen) { resolve(); return; }
+        try {
+          window.speechSynthesis.cancel();
+          const utt = new SpeechSynthesisUtterance(spokenText);
+          utt.lang = "ko-KR";
+          utt.rate = 1.05;
+          const voices = window.speechSynthesis.getVoices();
+          const localKo = voices.find(v => v.lang.startsWith("ko") && v.localService) || voices.find(v => v.lang.startsWith("ko"));
+          if (localKo) utt.voice = localKo;
+          utt.onend = () => resolve();
+          utt.onerror = () => resolve();
+          window.speechSynthesis.speak(utt);
+        } catch (e) {
+          console.warn("Browser TTS error:", e);
+          resolve();
+        }
+      });
+    }
+
+    function playAudioBlobAsync(blob, gen) {
+      return new Promise((resolve) => {
+        if (gen !== ttsQueueGen) { resolve(); return; }
+        const url = URL.createObjectURL(blob);
+        currentTtsAudioUrl = url;
+        const audio = new Audio(url);
+        currentTtsAudio = audio;
+        const cleanup = () => {
+          if (currentTtsAudio === audio) currentTtsAudio = null;
+          if (currentTtsAudioUrl === url) {
+            URL.revokeObjectURL(url);
+            currentTtsAudioUrl = null;
+          }
+          resolve();
+        };
+        audio.onended = cleanup;
+        audio.onerror = cleanup;
+        audio.play().catch((err) => {
+          console.warn("Audio playback failed:", err);
+          cleanup();
+        });
+      });
+    }
+
+    async function drainTtsQueue() {
+      if (ttsQueueRunning) return;
+      ttsQueueRunning = true;
+      const gen = ttsQueueGen;
+      try {
+        while (ttsQueue.length > 0 && gen === ttsQueueGen) {
+          if (!document.getElementById("ttsEnabledCheck").checked) {
+            clearTtsQueue();
+            return;
+          }
+          const item = ttsQueue.shift();
+          currentTtsSpoken = item.spoken;
+          currentTtsIsBriefing = Boolean(item.isBriefing);
+          ttsSpeaking = true;
+
+          if (item.voiceSel === "browser" || !item.blobPromise) {
+            await playBrowserTtsAsync(item.spoken, gen);
+          } else {
+            const blob = await item.blobPromise;
+            if (gen !== ttsQueueGen) return;
+            if (blob) {
+              await playAudioBlobAsync(blob, gen);
+            } else {
+              await playBrowserTtsAsync(item.spoken, gen);
+            }
+          }
+          if (gen !== ttsQueueGen) return;
+          // Tiny natural breathing gap (90ms) between sequential announcements
+          if (ttsQueue.length > 0) {
+            await new Promise((r) => setTimeout(r, 90));
+          }
+        }
+      } finally {
+        if (gen === ttsQueueGen) {
+          currentTtsSpoken = "";
+          currentTtsIsBriefing = false;
+          ttsSpeaking = false;
+          ttsQueueRunning = false;
+          ttsMuteUntilMs = performance.now() + 550;
+        }
+      }
+    }
+
+    let currentTtsIsBriefing = false;
+
+    function speakKorean(text, opts = {}) {
+      if (!document.getElementById("ttsEnabledCheck").checked) return;
+      const rawText = String(text || "").trim();
+      if (!rawText) return;
+      const spoken = normalizeKoreanTtsText(rawText);
+      if (!spoken) return;
+      const isBriefing = Boolean(opts.isBriefing);
+
+      if (opts.interrupt) {
+        clearTtsQueue();
+      } else if (isBriefing) {
+        // Drop any stale partial-hint items from the previous step so step-transition TTS starts immediately,
+        // while keeping back-to-back step_briefing announcements strictly sequential!
+        const kept = [];
+        for (const q of ttsQueue) {
+          if (q.isBriefing) kept.push(q);
+          else if (q.abortCtrl) { try { q.abortCtrl.abort(); } catch (_) {} }
+        }
+        ttsQueue = kept;
+        if (ttsSpeaking && !currentTtsIsBriefing) {
+          if (currentTtsAudio) {
+            try { currentTtsAudio.pause(); currentTtsAudio.onended?.(); } catch (_) {}
+          }
+          try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (_) {}
+        }
+        const lastQueued = ttsQueue.length > 0 ? ttsQueue[ttsQueue.length - 1].spoken : currentTtsSpoken;
+        if (spoken === lastQueued) return;
+      } else {
+        // Avoid queueing exact back-to-back duplicate announcements
+        const lastQueued = ttsQueue.length > 0 ? ttsQueue[ttsQueue.length - 1].spoken : currentTtsSpoken;
+        if (spoken === lastQueued) return;
+        // Keep queue bounded so stale backlog never piles up indefinitely
+        while (ttsQueue.length >= 8) {
+          const dropped = ttsQueue.shift();
+          if (dropped && dropped.abortCtrl) {
+            try { dropped.abortCtrl.abort(); } catch (_) {}
+          }
+        }
+      }
+
+      const voiceSel = document.getElementById("ttsVoiceSelect")?.value || "F1";
+      let abortCtrl = null;
+      let blobPromise = null;
+      if (voiceSel !== "browser") {
+        // Prefetch Supertonic WAV immediately in parallel so next queued clip starts with 0ms gap!
+        abortCtrl = new AbortController();
+        blobPromise = fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: rawText, voice: voiceSel, speed: 1.28 }),
+          signal: abortCtrl.signal,
+        })
+          .then((resp) => (resp.ok ? resp.blob() : null))
+          .catch(() => null);
+      }
+
+      ttsQueue.push({ rawText, spoken, voiceSel, abortCtrl, blobPromise, isBriefing });
+      drainTtsQueue();
+    }
+
+    document.getElementById("ttsEnabledCheck")?.addEventListener("change", (e) => {
+      if (!e.target.checked) clearTtsQueue();
+    });
+
+    function setClickMode(mode) {
+      overlayState.clickMode = mode;
+      overlayState.tempClicks = [];
+      document.getElementById("btnDrawerCal")?.classList.toggle("active-tool", mode === "drawer_cal");
+      document.getElementById("btnBenchRoi")?.classList.toggle("active-tool", mode === "roi");
+      document.getElementById("btnHazardZone")?.classList.toggle("active-tool", mode === "hazard");
+    }
+
+    document.getElementById("btnTestTts").onclick = () => speakKorean("핸드로그 코치 준비되었습니다. 녹색 LED와 아두이노 D13, GND 연결을 안내해 드릴게요.", { interrupt: true });
+    document.getElementById("btnResetTargets").onclick = async () => {
+      if (!currentSessionId) return;
+      setClickMode("target");
+      await fetch(`/api/sessions/${currentSessionId}/lock_target`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reset: true })
+      });
+      showStepToast("타깃 물체 · 책상 기준을 재설정했습니다");
+    };
+    document.getElementById("btnDrawerCal").onclick = async () => {
+      if (!currentSessionId) return;
+      if (overlayState.clickMode === "drawer_cal") {
+        setClickMode("target");
+        await fetch(`/api/sessions/${currentSessionId}/drawer_calibrate`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reset: true })
+        });
+        showStepToast("서랍 자동 마커리스 추적 모드로 복귀했습니다");
+        return;
+      }
+      setClickMode("drawer_cal");
+      showStepToast("서랍장 바깥 4모서리를 순서대로 클릭하세요 (좌상→우상→우하→좌하)");
+    };
+    document.getElementById("btnBenchRoi").onclick = async () => {
+      if (!currentSessionId) return;
+      if (overlayState.clickMode === "roi" || overlayState.workspaceRoi) {
+        setClickMode("target");
+        overlayState.workspaceRoi = null;
+        await fetch(`/api/sessions/${currentSessionId}/workspace_roi`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true })
+        });
+        showStepToast("작업 매트 ROI 제한을 해제했습니다");
+        return;
+      }
+      setClickMode("roi");
+      showStepToast("파란 작업 매트의 좌상단 → 우하단 2곳을 차례로 클릭하세요");
+    };
+    document.getElementById("btnHazardZone").onclick = async () => {
+      if (!currentSessionId) return;
+      if (overlayState.clickMode === "hazard") {
+        setClickMode("target");
+        await fetch(`/api/sessions/${currentSessionId}/hazard_zone`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true })
+        });
+        showStepToast("인두 위험구역을 껐습니다 (다시 클릭해 지정 가능)");
+        return;
+      }
+      setClickMode("hazard");
+      showStepToast("인두기 주변 좌상단 → 우하단 2곳 클릭 (한 번 더 누르면 해제)");
+    };
+    document.getElementById("btnVlmCheck").onclick = async () => {
+      if (!currentSessionId) return;
+      showStepToast("로컬 VLM(Tier 2)이 현재 화면을 점검 중입니다...");
+      await fetch(`/api/sessions/${currentSessionId}/vlm_check`, { method: "POST" });
+    };
+    document.querySelector(".video-wrap").addEventListener("click", async (ev) => {
+      if (!currentSessionId) return;
+      if (ev.target.closest("#schematicPip") || ev.target.closest(".ar-chrome")) return;
+      const canvas = document.getElementById("overlayCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const { ox, oy, rw, rh } = getVideoContentRect(canvas);
+      const nx = (ev.clientX - rect.left - ox) / Math.max(1, rw);
+      const ny = (ev.clientY - rect.top - oy) / Math.max(1, rh);
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+
+      if (overlayState.clickMode === "drawer_cal") {
+        overlayState.tempClicks.push([nx, ny]);
+        const labels = ["좌상", "우상", "우하", "좌하"];
+        if (overlayState.tempClicks.length < 4) {
+          showStepToast(`서랍 모서리 ${overlayState.tempClicks.length}/4 완료 — 다음: ${labels[overlayState.tempClicks.length]}`);
+        } else {
+          const corners = overlayState.tempClicks.slice(0, 4);
+          setClickMode("target");
+          const res = await fetch(`/api/sessions/${currentSessionId}/drawer_calibrate`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ corners })
+          });
+          const d = await res.json();
+          showStepToast(d.status === "manual_locked" ? "✓ 서랍 4점 고정 완료!" : "서랍 고정 실패 — 다시 시도해 주세요");
+        }
+        return;
+      }
+
+      if (overlayState.clickMode === "roi") {
+        overlayState.tempClicks.push([nx, ny]);
+        if (overlayState.tempClicks.length < 2) {
+          showStepToast("매트 좌상단 지정 완료 — 우하단을 클릭하세요");
+        } else {
+          const [[x1, y1], [x2, y2]] = overlayState.tempClicks;
+          setClickMode("target");
+          const res = await fetch(`/api/sessions/${currentSessionId}/workspace_roi`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ x1, y1, x2, y2 })
+          });
+          const d = await res.json();
+          overlayState.workspaceRoi = d.roi || null;
+          showStepToast("✓ 파란 작업 매트 ROI 적용 완료 (배경 잡물 차단)");
+        }
+        return;
+      }
+
+      if (overlayState.clickMode === "hazard") {
+        overlayState.tempClicks.push([nx, ny]);
+        if (overlayState.tempClicks.length < 2) {
+          showStepToast("인두 위험구역 좌상단 지정 완료 — 우하단을 클릭하세요");
+        } else {
+          const [[x1, y1], [x2, y2]] = overlayState.tempClicks;
+          setClickMode("target");
+          await fetch(`/api/sessions/${currentSessionId}/hazard_zone`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ x1, y1, x2, y2 })
+          });
+          showStepToast("✓ 인두기 위험구역 지정 완료 (손 접근 시 빨간 경고)");
+        }
+        return;
+      }
+
+      const res = await fetch(`/api/sessions/${currentSessionId}/lock_target`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nx, ny })
+      });
+      const data = await res.json();
+      if (data.locked) showStepToast(`✓ '${data.locked}' 타깃 고정 완료`);
+    });
+
+    async function loadSops() {
+      const res = await fetch("/api/sops");
+      const data = await res.json();
+      const sel = document.getElementById("sopSelect");
+      sel.innerHTML = "";
+      for (const s of data.sops) {
+        const opt = document.createElement("option");
+        opt.value = s.sop_id;
+        opt.textContent = `${s.title} (${s.num_steps}단계)`;
+        sel.appendChild(opt);
+      }
+      await loadPreviousSessions();
+    }
+
+    async function loadPreviousSessions() {
+      const res = await fetch("/api/sessions");
+      const data = await res.json();
+      const sel = document.getElementById("prevSessionSelect");
+      const curSopId = document.getElementById("sopSelect").value;
+      sel.innerHTML = '<option value="">없음 (신규)</option>';
+      for (const s of (data.sessions || [])) {
+        if (s.status !== "completed") continue;
+        if (curSopId && s.sop_id && s.sop_id !== curSopId) continue;
+        const opt = document.createElement("option");
+        opt.value = s.session_id;
+        opt.textContent = `${s.session_id} (${s.duration_sec || 0}s)`;
+        sel.appendChild(opt);
+      }
+    }
+    document.getElementById("sopSelect").onchange = loadPreviousSessions;
+    document.getElementById("visualGuideCheck").onchange = () => updateVisualGuideHud(overlayState.trackerState);
+
+    let screenBannerTimer = null;
+    function showScreenOnlyBanner(text) {
+      // Disabled in Smart-Glass AR mode to keep bottom-center viewport unobstructed
+    }
+
+    function respondConfirm(yes) {
+      document.getElementById("confirmBanner").style.display = "none";
+      quickVoice(yes ? "네 바꿨어요" : "아니요");
+    }
+
+    async function populateCameras(showErr = false) {
+      const sel = document.getElementById("cameraSelect");
+      const prevVal = sel.value;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+        if (showErr) showStepToast("브라우저 카메라 API 미지원 — localhost:8000 또는 HTTPS로 접속해 주세요");
+        return;
+      }
+      let permErr = null;
+      try {
+        const probe = await navigator.mediaDevices.getUserMedia({ video: true });
+        probe.getTracks().forEach(t => t.stop());
+      } catch (e) {
+        permErr = e;
+        console.warn("getUserMedia probe failed:", e?.name, e?.message);
+      }
+      try {
+        const devs = await navigator.mediaDevices.enumerateDevices();
+        const cams = devs.filter(d => d.kind === "videoinput");
+        sel.innerHTML = '<option value="phone_remote">원격 폰(/phone) 수신</option>';
+        cams.forEach((c, idx) => {
+          const opt = document.createElement("option");
+          opt.value = c.deviceId || `cam_default_${idx}`;
+          opt.textContent = c.label || `카메라 ${idx + 1} (권한 허용 필요)`;
+          sel.insertBefore(opt, sel.lastChild);
+        });
+        if (prevVal && [...sel.options].some(o => o.value === prevVal)) {
+          sel.value = prevVal;
+        } else if (cams.length > 0) {
+          sel.selectedIndex = 0;
+        }
+        if (cams.length === 0) {
+          const reason = permErr ? `${permErr.name}: ${permErr.message}` : "장치 0개";
+          if (showErr) showStepToast(`카메라를 못 찾았어요 (${reason})`);
+        } else if (permErr && showErr) {
+          showStepToast(`카메라 ${cams.length}개 감지됨 (권한/점유 확인: ${permErr.name})`);
+        } else if (showErr) {
+          showStepToast(`카메라 ${cams.length}개 검색 완료`);
+        }
+      } catch (e) {
+        console.warn("enumerateDevices failed:", e);
+        if (showErr) showStepToast(`카메라 목록 조회 실패: ${e?.name || e}`);
+      }
+    }
+    document.getElementById("btnRefreshCam").onclick = () => populateCameras(true);
+    if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+      navigator.mediaDevices.addEventListener("devicechange", () => populateCameras(false));
+    }
+
+    function renderSteps(state) {
+      if (!currentSop) return;
+      const key = state
+        ? JSON.stringify([
+            state.current_step_id,
+            state.completed_steps,
+            state.active_omission_suspects,
+            (state.recorded_metrics || []).length,
+            Object.entries(state.completion_confidences || {}).map(([k, v]) => [k, Math.round(v * 100)]),
+          ])
+        : "__INIT__";
+      if (key === lastStepsKey) return;
+      lastStepsKey = key;
+
+      const ul = document.getElementById("stepList");
+      ul.innerHTML = "";
+      const done = new Set(state?.completed_steps || []);
+      const omitted = new Set(state?.active_omission_suspects || []);
+      const curId = state?.current_step_id;
+      const metrics = state?.recorded_metrics || [];
+
+      for (const s of currentSop.steps) {
+        const li = document.createElement("li");
+        li.className = "step-item";
+        if (s.id === curId) li.classList.add("active");
+        else if (omitted.has(s.id)) li.classList.add("omitted");
+        else if (done.has(s.id)) li.classList.add("done");
+
+        const compPct = Math.round(((state?.completion_confidences || {})[s.id] || 0) * 100);
+        const stepMetrics = metrics.filter(m => m.step_id === s.id).map(m => `${m.value}${m.unit}${m.intentional_change ? "(변경)" : ""}`).join(", ");
+        const statusText = done.has(s.id) ? "완료 ✓" : (s.id === curId ? `진행 ${compPct}%` : (compPct > 0 ? `진행 ${compPct}%` : "대기"));
+        li.innerHTML = `<div><strong>${s.order}. ${s.name}</strong> <span style="float:right;color:${done.has(s.id) ? "#34d399" : "var(--muted)"}">${statusText}</span></div>`
+          + `<div style="font-size:11px;color:var(--muted)">도구: ${s.target_tools.map(t => t.ko_name).join(", ") || "-"} ${stepMetrics ? " | 수치: " + stepMetrics : ""}</div>`;
+        ul.appendChild(li);
+      }
+    }
+
+    function getVideoContentRect(canvas) {
+      const vid = document.getElementById("localVideo");
+      const img = document.getElementById("phonePreview");
+      const cw = canvas.width, ch = canvas.height;
+      let vw = 640, vh = 480;
+      let activeEl = null;
+      if (vid && vid.style.display !== "none" && vid.videoWidth > 0) {
+        vw = vid.videoWidth; vh = vid.videoHeight; activeEl = vid;
+      } else if (img && img.style.display !== "none" && img.naturalWidth > 0) {
+        vw = img.naturalWidth; vh = img.naturalHeight; activeEl = img;
+      }
+      // Landscape cameras fill 100% edge-to-edge (smart-glasses cover); portrait streams keep full frame (contain)
+      const useCover = vw >= vh;
+      if (activeEl) {
+        activeEl.classList.toggle("fit-contain", !useCover);
+      }
+      const scale = useCover ? Math.max(cw / vw, ch / vh) : Math.min(cw / vw, ch / vh);
+      const rw = vw * scale, rh = vh * scale;
+      return { ox: (cw - rw) / 2, oy: (ch - rh) / 2, rw, rh };
+    }
+
+    function toggleSettingsDrawer(forceOpen) {
+      const drawer = document.getElementById("settingsDrawer");
+      const btn = document.getElementById("btnToggleSettings");
+      if (!drawer || !btn) return;
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : drawer.classList.contains("is-hidden");
+      drawer.classList.toggle("is-hidden", !shouldOpen);
+      btn.classList.toggle("is-on", shouldOpen);
+    }
+
+    function toggleCoachDrawer(forceOpen) {
+      const drawer = document.getElementById("coachDrawer");
+      const btn = document.getElementById("btnToggleCoach");
+      if (!drawer || !btn) return;
+      const shouldOpen = typeof forceOpen === "boolean" ? forceOpen : drawer.classList.contains("is-hidden");
+      drawer.classList.toggle("is-hidden", !shouldOpen);
+      btn.classList.toggle("is-on", shouldOpen);
+      document.body.classList.toggle("coach-open", shouldOpen);
+    }
+
+    document.getElementById("btnToggleSettings")?.addEventListener("click", () => toggleSettingsDrawer());
+    document.getElementById("btnToggleCoach")?.addEventListener("click", () => toggleCoachDrawer());
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") toggleSettingsDrawer(false);
+    });
+
+    const HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[0,17],[17,18],[18,19],[19,20]
+    ];
+
+    function visualGuideActive() {
+      const cb = document.getElementById("visualGuideCheck");
+      return Boolean(currentSop && currentRunMode !== "silent_record" && (!cb || cb.checked));
+    }
+
+    function showStepToast(text) {
+      const el = document.getElementById("stepDoneToast");
+      if (!el) return;
+      el.textContent = text;
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 2000);
+    }
+
+    function updateVisualGuideHud(state) {
+      const hud = document.getElementById("visualGuideHud");
+      if (!hud) return;
+      if (!visualGuideActive() || !state || !currentSop) {
+        hud.style.display = "none";
+        return;
+      }
+      hud.style.display = "flex";
+      const steps = currentSop.steps || [];
+      const doneSet = new Set(state.completed_steps || []);
+      const allDone = steps.length > 0 && doneSet.size >= steps.length;
+      const curIdx = steps.findIndex(s => s.id === state.current_step_id);
+      const cur = curIdx >= 0 ? steps[curIdx] : steps[0];
+      const next = (curIdx >= 0 && curIdx + 1 < steps.length) ? steps[curIdx + 1] : null;
+
+      if (lastHudStepId && cur && cur.id !== lastHudStepId && doneSet.has(lastHudStepId)) {
+        const prevStep = steps.find(s => s.id === lastHudStepId);
+        showStepToast(`✓ ${prevStep ? prevStep.order + "단계 완료" : "단계 완료"} → 다음: ${cur.name}`);
+      } else if (allDone && lastHudStepId !== "__ALL_DONE__") {
+        showStepToast("✓ 모든 단계를 완료했습니다!");
+      }
+      lastHudStepId = allDone ? "__ALL_DONE__" : (cur ? cur.id : null);
+
+      const chipEl = document.getElementById("hudChip");
+      const titleEl = document.getElementById("hudTitle");
+      const nextEl = document.getElementById("hudNext");
+      const fillEl = document.getElementById("hudBarFill");
+      const coachPill = document.getElementById("coachStepPill");
+
+      if (allDone) {
+        hud.classList.add("all-done");
+        chipEl.textContent = "완료 ✓";
+        titleEl.textContent = "모든 단계 완료! 수고하셨습니다";
+        nextEl.textContent = "";
+        fillEl.style.width = "100%";
+        if (coachPill) coachPill.textContent = "완료 ✓";
+        return;
+      }
+
+      hud.classList.remove("all-done");
+      const comp = Math.max(0, Math.min(1, (state.completion_confidences || {})[cur.id] || 0));
+      chipEl.textContent = `STEP ${cur.order} / ${steps.length}`;
+      if (coachPill) coachPill.textContent = `${cur.order}/${steps.length}`;
+      titleEl.textContent = cur.name;
+      const uOv = overlayState.unifiedOverlay;
+      if (uOv && uOv.enabled && uOv.next_guide) {
+        nextEl.textContent = `➜ ${uOv.next_guide}`;
+      } else {
+        nextEl.textContent = next ? `다음 → ${next.name}` : "마지막 단계";
+      }
+      fillEl.style.width = `${Math.round(comp * 100)}%`;
+      updateSchematicPip(cur, state);
+    }
+
+    let lastPipKey = "";
+    function updateSchematicPip(cur, state) {
+      const pip = document.getElementById("schematicPip");
+      if (!pip) return;
+      if (!visualGuideActive() || !cur || !currentSop) {
+        pip.style.display = "none";
+        return;
+      }
+      const hasDrawerSlots = (cur.target_drawer_ids || []).length > 0;
+      const hasWiring = (cur.wiring_guide || []).length > 0 || Boolean(cur.schematic_id);
+      if (!hasDrawerSlots && !hasWiring) {
+        pip.style.display = "none";
+        return;
+      }
+      const dOv = overlayState.drawerOverlay;
+      const pickedIds = dOv?.picked_ids || [];
+      const dMode = dOv?.mode || "searching";
+      const dInliers = dOv?.inliers || 0;
+      const ocrTexts = (dOv?.ocr_texts || []).slice(0, 4);
+      const key = `${cur.id}|${pickedIds.join(",")}|${dOv?.visible ? 1 : 0}|${dMode}|${dOv?.visible ? Math.floor(dInliers / 5) : dInliers}|${ocrTexts.join(",")}`;
+      if (key === lastPipKey) return;
+      lastPipKey = key;
+
+      pip.style.display = "flex";
+      const titleEl = document.getElementById("pipTitle");
+      const phaseEl = document.getElementById("pipPhaseBadge");
+      const svgWrap = document.getElementById("pipSvgWrap");
+      const ul = document.getElementById("pipList");
+
+      if (hasDrawerSlots) {
+        titleEl.textContent = "서랍 부품 체크리스트";
+        if (dMode === "unified_gemma4") {
+          phaseEl.textContent = "AR 가이드";
+        } else if (dOv?.visible) {
+          if (dOv.manual_locked) phaseEl.textContent = "서랍 4점 고정";
+          else if (dMode === "ocr") phaseEl.textContent = `글자 인식 AR (${(dOv.slots || []).length}칸)`;
+          else if (dMode === "ocr_grid") phaseEl.textContent = "주변 라벨 AR";
+          else if (dMode === "sift") phaseEl.textContent = `서랍 전체 AR (SIFT ${dInliers})`;
+          else if (dMode === "klt") phaseEl.textContent = `서랍 AR (KLT ${dInliers})`;
+          else phaseEl.textContent = "서랍 AR 유지";
+        } else {
+          phaseEl.textContent = ocrTexts.length > 0 ? "글자 탐색 중" : "서랍·글자 탐색 중";
+        }
+        svgWrap.innerHTML = "";
+        const pickedSet = new Set(pickedIds);
+        const escHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+        const itemsHtml = cur.target_drawer_ids.map(id => {
+          const sp = (currentSop.drawer_slots || {})[id] || { label: id, position_hint: "" };
+          const ok = pickedSet.has(id);
+          return `<li style="color:${ok ? "#6ee7b7" : "#f8fafc"}">${ok ? "✓ " : "□ "}<strong>${escHtml(sp.label)}</strong> <span style="color:#94a3b8">(${escHtml(sp.position_hint)})</span></li>`;
+        });
+        if (ocrTexts.length > 0) {
+          itemsHtml.push(`<li style="color:#94a3b8;font-size:10.5px;margin-top:3px;border-top:1px solid rgba(148,163,184,0.2);padding-top:3px;">읽힌 글자: ${escHtml(ocrTexts.join(" · "))}</li>`);
+        }
+        ul.innerHTML = itemsHtml.join("");
+      } else {
+        titleEl.textContent = cur.manual_confirm_complete ? "회로도 · 핀 가이드 (완료 시 '다음'/👍)" : "작업대 배치 가이드";
+        phaseEl.textContent = overlayState.workspaceRoi ? "매트 ROI ON" : "작업대 모드";
+        svgWrap.innerHTML = (cur.schematic_id && SCHEMATIC_SVGS[cur.schematic_id]) ? SCHEMATIC_SVGS[cur.schematic_id] : "";
+        ul.innerHTML = (cur.wiring_guide || []).map(line => `<li>${line}</li>`).join("");
+      }
+    }
+
+    function updateOverlayFromServer(boxes, hands, handMotionState, perception) {
+      const now = performance.now();
+      overlayState.boxes = boxes || [];
+      overlayState.tools = perception?.tools || [];
+      overlayState.hands = hands || [];
+      overlayState.heldByHand = perception?.held_by_hand || {};
+      overlayState.liftedTools = perception?.lifted_tools || [];
+      overlayState.recvMs = now;
+      const activeSides = new Set();
+      for (const h of overlayState.hands) {
+        const b = h.bbox;
+        if (!b) continue;
+        const cx = (b.x1 + b.x2) * 0.5;
+        const cy = (b.y1 + b.y2) * 0.5;
+        const side = h.handedness || "Right";
+        activeSides.add(side);
+        const prev = overlayState.handKinematics[side];
+        let vx = 0, vy = 0;
+        if (prev) {
+          const dt = (now - prev.lastMs) / 1000;
+          if (dt >= 0.012 && dt <= 0.25) {
+            const ivx = (cx - prev.cx) / dt;
+            const ivy = (cy - prev.cy) / dt;
+            if (handMotionState === "PAUSED" || Math.hypot(ivx, ivy) < 0.035) {
+              vx = 0; vy = 0;
+            } else {
+              vx = prev.vx * 0.35 + ivx * 0.65;
+              vy = prev.vy * 0.35 + ivy * 0.65;
+            }
+          }
+        }
+        overlayState.handKinematics[side] = { cx, cy, vx, vy, lastMs: now };
+      }
+      for (const side of Object.keys(overlayState.handKinematics)) {
+        if (!activeSides.has(side) && (now - overlayState.handKinematics[side].lastMs) > 250) {
+          delete overlayState.handKinematics[side];
+        }
+      }
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawGlassPill(ctx, cx, y, text, textColor, borderColor, bgColor = "rgba(2, 6, 23, 0.80)") {
+      ctx.save();
+      ctx.font = "bold 11.5px Malgun Gothic, system-ui, sans-serif";
+      const tw = ctx.measureText(text).width;
+      const pw = tw + 16, ph = 22;
+      const px = Math.max(6, Math.min(ctx.canvas.width - pw - 6, cx - pw * 0.5));
+      const py = Math.max(6, Math.min(ctx.canvas.height - ph - 6, y - ph * 0.5));
+      drawRoundedRectPath(ctx, px, py, pw, ph, 11);
+      ctx.fillStyle = bgColor;
+      ctx.fill();
+      if (borderColor) {
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ctx.fillStyle = textColor;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, px + pw * 0.5, py + ph * 0.5 + 0.5);
+      ctx.restore();
+    }
+
+    function drawCornerReticle(ctx, x, y, w, h, color, lineWidth, isCurrent, pulse) {
+      const cl = Math.max(10, Math.min(24, Math.min(w, h) * 0.24));
+      ctx.save();
+      if (isCurrent) {
+        // Subtle soft fill highlight (zero shadowBlur overhead)
+        drawRoundedRectPath(ctx, x, y, w, h, 8);
+        ctx.fillStyle = `rgba(16, 185, 129, ${(0.06 + 0.04 * pulse).toFixed(3)})`;
+        ctx.fill();
+      } else {
+        ctx.setLineDash([4, 4]);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const corners = [
+        [[x, y + cl], [x, y], [x + cl, y]],
+        [[x + w - cl, y], [x + w, y], [x + w, y + cl]],
+        [[x + w, y + h - cl], [x + w, y + h], [x + w - cl, y + h]],
+        [[x + cl, y + h], [x, y + h], [x, y + h - cl]],
+      ];
+      for (const [p0, p1, p2] of corners) {
+        ctx.beginPath();
+        ctx.moveTo(p0[0], p0[1]);
+        ctx.lineTo(p1[0], p1[1]);
+        ctx.lineTo(p2[0], p2[1]);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawCurvedGuideArrow(ctx, x1, y1, x2, y2, color, tSec) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 42) return;
+      // Pull endpoints slightly inward so arrow doesn't clutter object/hand centers
+      const ux = dx / dist, uy = dy / dist;
+      const sx = x1 + ux * 18, sy = y1 + uy * 18;
+      const ex = x2 - ux * 20, ey = y2 - uy * 20;
+      const mx = (sx + ex) * 0.5, my = (sy + ey) * 0.5;
+      // Gentle upward arch
+      const curve = Math.min(48, dist * 0.22);
+      const cpx = mx, cpy = my - curve;
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.setLineDash([7, 7]);
+      ctx.lineDashOffset = -(tSec * 42);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(cpx, cpy, ex, ey);
+      ctx.stroke();
+
+      // Solid arrowhead aligned with curve tangent at end
+      ctx.setLineDash([]);
+      const angle = Math.atan2(ey - cpy, ex - cpx);
+      const headLen = 11;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(ex - headLen * Math.cos(angle - 0.45), ey - headLen * Math.sin(angle - 0.45));
+      ctx.lineTo(ex - headLen * Math.cos(angle + 0.45), ey - headLen * Math.sin(angle + 0.45));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLiftChevrons(ctx, cx, topY, color, tSec) {
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const baseY = Math.max(54, topY - 10);
+      for (let i = 0; i < 3; i++) {
+        const phase = (tSec * 2.4 - i * 0.28) % 1.0;
+        const p = phase < 0 ? phase + 1.0 : phase;
+        const alpha = Math.sin(p * Math.PI) * 0.92;
+        const y = baseY - p * 26;
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = Math.max(0.08, alpha);
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, y + 6);
+        ctx.lineTo(cx, y);
+        ctx.lineTo(cx + 10, y + 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawProgressRing(ctx, cx, cy, radius, progress, color) {
+      const clamped = Math.max(0, Math.min(1, progress));
+      ctx.save();
+      // Subtle dark backing disc for contrast
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
+      ctx.fill();
+      // Track ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.30)";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      // Active progress arc
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, -Math.PI * 0.5, -Math.PI * 0.5 + clamped * Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = "round";
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.stroke();
+      // Percentage or checkmark label
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 11px Malgun Gothic, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(clamped >= 0.99 ? "✓" : `${Math.round(clamped * 100)}%`, cx, cy + 0.5);
+      ctx.restore();
+    }
+
+    function drawOverlayFrame() {
+      const canvas = document.getElementById("overlayCanvas");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const targetW = Math.max(1, Math.round(rect.width));
+      const targetH = Math.max(1, Math.round(rect.height));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const nowMs = performance.now();
+      const tSec = nowMs / 1000;
+      const pulse = 0.5 + 0.5 * Math.sin(tSec * 4.2);
+      const ageSec = overlayState.recvMs > 0 ? (nowMs - overlayState.recvMs) / 1000 : 99;
+      if (ageSec > 1.8) return;
+
+      const { ox, oy, rw, rh } = getVideoContentRect(canvas);
+      const rttSec = Math.min(0.08, Math.max(0.01, emaRttMs / 1000));
+      const guideOn = visualGuideActive();
+      const tState = overlayState.trackerState;
+      const steps = currentSop?.steps || [];
+      const doneSet = new Set(tState?.completed_steps || []);
+      const allDone = steps.length > 0 && doneSet.size >= steps.length;
+      const curIdx = steps.findIndex(s => s.id === tState?.current_step_id);
+      const curStep = curIdx >= 0 ? steps[curIdx] : null;
+      const curComp = curStep ? ((tState?.completion_confidences || {})[curStep.id] || 0) : 0;
+      const liftedSet = new Set(overlayState.liftedTools || []);
+      const reqHandLower = (guideOn && !allDone && curStep?.required_hand) ? curStep.required_hand.toLowerCase() : null;
+
+      // Best tool bbox map (highest confidence per ko_name)
+      const bestToolMap = {};
+      for (const td of (overlayState.tools || [])) {
+        if (!bestToolMap[td.ko_name] || (td.confidence || 0) > (bestToolMap[td.ko_name].confidence || 0)) {
+          bestToolMap[td.ko_name] = td;
+        }
+      }
+      for (const hb of (overlayState.boxes || [])) {
+        if (!bestToolMap[hb.ko_name]) bestToolMap[hb.ko_name] = hb;
+      }
+
+      // Track rendered hand centers for guide arrows & hazard warnings
+      const handCenters = {};
+      const hazardHands = new Set();
+      for (const hz of (overlayState.hazardOverlays || [])) {
+        if (hz.active) {
+          for (const hs of (hz.approaching_hands || [])) hazardHands.add(String(hs).toLowerCase());
+        }
+      }
+
+      // 1) Draw smooth hand outer contours + contextual hand highlight
+      for (const h of overlayState.hands) {
+        const side = h.handedness || "Right";
+        const sideLower = side.toLowerCase();
+        const kin = overlayState.handKinematics[side];
+        const leadSec = Math.min(0.055, rttSec * 0.55 + ageSec) * Math.exp(-ageSec * 12);
+        const dx = Math.max(-0.05, Math.min(0.05, (kin?.vx || 0) * leadSec));
+        const dy = Math.max(-0.05, Math.min(0.05, (kin?.vy || 0) * leadSec));
+        if (h.bbox) {
+          handCenters[sideLower] = {
+            x: ox + ((h.bbox.x1 + h.bbox.x2) * 0.5 + dx) * rw,
+            y: oy + ((h.bbox.y1 + h.bbox.y2) * 0.5 + dy) * rh,
+          };
+        }
+
+        // Check if this hand is approaching a hot hazard, required hand, OR wrongly lifting target tool
+        const nearHazard = hazardHands.has(sideLower);
+        const isRequiredHand = reqHandLower && sideLower === reqHandLower;
+        const curToolNames = new Set((curStep?.target_tools || []).map(t => t.ko_name));
+        let wrongHandHolding = false;
+        if (reqHandLower && sideLower !== reqHandLower) {
+          for (const tn of curToolNames) {
+            if (liftedSet.has(tn) && (overlayState.heldByHand[tn] || "").toLowerCase() === sideLower) {
+              wrongHandHolding = true;
+            }
+          }
+        }
+
+        const isUp = h.gesture === "THUMB_UP";
+        const isDown = h.gesture === "THUMB_DOWN";
+        let strokeCol = "#38bdf8";
+        let fillCol = "rgba(56, 189, 248, 0.13)";
+        if (nearHazard) {
+          strokeCol = "#ef4444";
+          fillCol = `rgba(239, 68, 68, ${(0.20 + 0.12 * pulse).toFixed(3)})`;
+        } else if (wrongHandHolding || isDown) {
+          strokeCol = "#f59e0b";
+          fillCol = "rgba(245, 158, 11, 0.18)";
+        } else if (isUp || isRequiredHand) {
+          strokeCol = "#10b981";
+          fillCol = `rgba(16, 185, 129, ${(0.14 + 0.05 * pulse).toFixed(3)})`;
+        } else if (reqHandLower) {
+          strokeCol = "rgba(148, 163, 184, 0.65)";
+          fillCol = "rgba(148, 163, 184, 0.08)";
+        }
+
+        ctx.save();
+        if (h.contour && h.contour.length >= 3) {
+          ctx.beginPath();
+          const pts = h.contour.map(([px, py]) => [ox + (px + dx) * rw, oy + (py + dy) * rh]);
+          const n = pts.length;
+          const startX = (pts[n - 1][0] + pts[0][0]) * 0.5;
+          const startY = (pts[n - 1][1] + pts[0][1]) * 0.5;
+          ctx.moveTo(startX, startY);
+          for (let i = 0; i < n; i++) {
+            const next = pts[(i + 1) % n];
+            const xc = (pts[i][0] + next[0]) * 0.5;
+            const yc = (pts[i][1] + next[1]) * 0.5;
+            ctx.quadraticCurveTo(pts[i][0], pts[i][1], xc, yc);
+          }
+          ctx.closePath();
+          ctx.fillStyle = fillCol;
+          ctx.fill();
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = (nearHazard || isRequiredHand) ? 3.2 : 2.3;
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+          ctx.stroke();
+
+          if (h.bbox) {
+            const hx = ox + ((h.bbox.x1 + h.bbox.x2) * 0.5 + dx) * rw;
+            const hy = Math.max(22, oy + (h.bbox.y1 + dy) * rh - 14);
+            const baseLbl = sideLower === "left" ? "왼손" : "오른손";
+            const badgeText = nearHazard
+              ? "⚠ 인두 주의"
+              : (wrongHandHolding
+                ? `${reqHandLower === "left" ? "왼손" : "오른손"}으로 들어 주세요`
+                : (isRequiredHand ? `${baseLbl} ●` : baseLbl));
+            drawGlassPill(
+              ctx, hx, hy, badgeText,
+              nearHazard ? "#fecaca" : (wrongHandHolding ? "#fde68a" : (isRequiredHand ? "#6ee7b7" : "#e0f2fe")),
+              strokeCol,
+              nearHazard ? "rgba(127, 29, 29, 0.90)" : "rgba(2, 6, 23, 0.80)"
+            );
+          }
+        } else if (h.landmarks && h.landmarks.length === 21) {
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 2.2;
+          for (const [a, b] of HAND_CONNECTIONS) {
+            ctx.beginPath();
+            ctx.moveTo(ox + (h.landmarks[a][0] + dx) * rw, oy + (h.landmarks[a][1] + dy) * rh);
+            ctx.lineTo(ox + (h.landmarks[b][0] + dx) * rw, oy + (h.landmarks[b][1] + dy) * rh);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      if (!guideOn) return;
+
+      // 1.2) Unified Target Arrow Guiding Mode (clean AR arrows without debug status pill)
+      const uOv = overlayState.unifiedOverlay;
+      if (uOv && uOv.enabled) {
+        const isDrawerStep = Boolean(curStep && (curStep.phase === "drawer" || (curStep.target_drawer_ids || []).length > 0));
+        const arrows = uOv.arrows || [];
+        for (const ar of arrows) {
+          const contour = Array.isArray(ar.contour) ? ar.contour : [];
+          // On bench/component steps, hide pre-SAM2 rectangular VLM target reticles (🎯) — wait for sleek SAM 2.1 silhouette!
+          if (!isDrawerStep && ar.source === "vlm" && contour.length < 3) continue;
+          const kin = overlayState.arrowKinematics[ar.id];
+          const aLead = Math.min(0.065, rttSec * 0.55 + ageSec) * Math.exp(-ageSec * 10);
+          const adx = Math.max(-0.08, Math.min(0.08, (kin?.vx || 0) * aLead));
+          const ady = Math.max(-0.08, Math.min(0.08, (kin?.vy || 0) * aLead));
+          const x = ox + (ar.x1 + adx) * rw, y = oy + (ar.y1 + ady) * rh;
+          const w = (ar.x2 - ar.x1) * rw, h = (ar.y2 - ar.y1) * rh;
+          const cx = ox + (ar.cx + adx) * rw, cy = oy + (ar.cy + ady) * rh;
+          const isDone = ar.status === "done";
+          const col = isDone ? "#10b981" : "#38bdf8";
+
+          // Sleek Smart-Glasses AR polygon mask contour (zero-shadowBlur double-stroke glow for 60 FPS smoothness!)
+          if (contour.length >= 3) {
+            ctx.save();
+            ctx.beginPath();
+            for (let ci = 0; ci < contour.length; ci++) {
+              const px = ox + (contour[ci][0] + adx) * rw;
+              const py = oy + (contour[ci][1] + ady) * rh;
+              if (ci === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = isDone ? "rgba(16, 185, 129, 0.14)" : "rgba(56, 189, 248, 0.14)";
+            ctx.fill();
+            ctx.lineJoin = "round";
+            // Outer halo pass (replaces expensive Gaussian shadowBlur)
+            ctx.strokeStyle = isDone ? "rgba(16, 185, 129, 0.28)" : "rgba(56, 189, 248, 0.30)";
+            ctx.lineWidth = 6.5;
+            ctx.stroke();
+            // Crisp inner neon edge
+            ctx.strokeStyle = col;
+            ctx.lineWidth = isDone ? 2.0 : 2.4;
+            ctx.stroke();
+            ctx.restore();
+          } else {
+            drawCornerReticle(ctx, x, y, w, h, col, isDone ? 2.4 : 3.2, !isDone, pulse);
+          }
+
+          // Bold animated directional arrow pointing directly into target center (for active targets)
+          if (!isDone) {
+            const screenCx = ox + rw * 0.5;
+            const screenCy = oy + rh * 0.5;
+            // Point from slightly toward screen center (or upper-left) so arrow always stays inside frame
+            let dxA = screenCx - cx;
+            let dyA = screenCy - cy;
+            const dLen = Math.hypot(dxA, dyA);
+            if (dLen < 24) {
+              dxA = -65; dyA = -55;
+            } else {
+              const stepDist = Math.max(58, Math.min(95, Math.min(rw, rh) * 0.16));
+              dxA = (dxA / dLen) * stepDist;
+              dyA = (dyA / dLen) * stepDist;
+            }
+            const bounce = Math.sin(tSec * 5.2) * 6;
+            const startX = Math.max(ox + 18, Math.min(ox + rw - 18, cx + dxA * (1 + bounce / 70)));
+            const startY = Math.max(oy + 28, Math.min(oy + rh - 18, cy + dyA * (1 + bounce / 70)));
+            const tipX = cx + (dxA / Math.max(1, Math.hypot(dxA, dyA))) * Math.min(18, Math.min(w, h) * 0.25);
+            const tipY = cy + (dyA / Math.max(1, Math.hypot(dxA, dyA))) * Math.min(18, Math.min(w, h) * 0.25);
+
+            ctx.save();
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(tipX, tipY);
+            // Soft outer glow stroke without expensive shadowBlur
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+            ctx.lineWidth = 9.0;
+            ctx.stroke();
+            ctx.strokeStyle = col;
+            ctx.fillStyle = col;
+            ctx.lineWidth = 4.0;
+            ctx.stroke();
+
+            const ang = Math.atan2(tipY - startY, tipX - startX);
+            const headLen = 15;
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX - headLen * Math.cos(ang - 0.48), tipY - headLen * Math.sin(ang - 0.48));
+            ctx.lineTo(tipX - headLen * Math.cos(ang + 0.48), tipY - headLen * Math.sin(ang + 0.48));
+            ctx.closePath();
+            ctx.fill();
+
+            // Target center dot
+            ctx.beginPath();
+            ctx.arc(cx, cy, 4.5 + 1.5 * pulse, 0, Math.PI * 2);
+            ctx.fillStyle = "#e0f2fe";
+            ctx.fill();
+            ctx.restore();
+          }
+
+          const pillTxt = isDone
+            ? `✓ ${ar.label}`
+            : (ar.source === "sam2" ? `✦ ${ar.label}` : (ar.source === "yoloe_vp" ? `🔒 ${ar.label}` : `🎯 ${ar.label}`));
+          drawGlassPill(
+            ctx,
+            cx,
+            Math.max(oy + 46, y - 14),
+            pillTxt,
+            isDone ? "#6ee7b7" : "#e0f2fe",
+            isDone ? "rgba(16, 185, 129, 0.80)" : "rgba(56, 189, 248, 0.85)",
+            "rgba(2, 6, 23, 0.78)"
+          );
+        }
+        return;
+      }
+
+      // 1.5) Draw temporary calibration / ROI clicks and active bench workspace ROI frame
+      if (overlayState.workspaceRoi) {
+        const r = overlayState.workspaceRoi;
+        const rx = ox + r.x1 * rw, ry = oy + r.y1 * rh;
+        const rbw = (r.x2 - r.x1) * rw, rbh = (r.y2 - r.y1) * rh;
+        ctx.save();
+        drawRoundedRectPath(ctx, rx, ry, rbw, rbh, 10);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.72)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 5]);
+        ctx.stroke();
+        ctx.restore();
+        drawGlassPill(ctx, rx + 58, Math.max(46, ry + 14), "작업 매트 영역", "#7dd3fc", "rgba(56, 189, 248, 0.6)");
+      }
+      if (overlayState.tempClicks.length > 0) {
+        ctx.save();
+        for (let i = 0; i < overlayState.tempClicks.length; i++) {
+          const [cxn, cyn] = overlayState.tempClicks[i];
+          const px = ox + cxn * rw, py = oy + cyn * rh;
+          ctx.beginPath();
+          ctx.arc(px, py, 6, 0, Math.PI * 2);
+          ctx.fillStyle = "#f59e0b";
+          ctx.fill();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 1.6) Hot Soldering Iron / Bench Hazard Proximity Warning Zone (clean minimal outline; glows bright red only when hand approaches)
+      for (const hz of (overlayState.hazardOverlays || [])) {
+        const hb = hz.bbox;
+        if (!hb) continue;
+        const hx = ox + hb.x1 * rw, hy = oy + hb.y1 * rh;
+        const hbw = (hb.x2 - hb.x1) * rw, hbh = (hb.y2 - hb.y1) * rh;
+        const hcx = hx + hbw * 0.5, hcy = hy + hbh * 0.5;
+        ctx.save();
+        drawRoundedRectPath(ctx, hx, hy, hbw, hbh, 10);
+        if (hz.active) {
+          ctx.fillStyle = `rgba(239, 68, 68, ${(0.18 + 0.14 * pulse).toFixed(3)})`;
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 3.8;
+          ctx.shadowColor = "rgba(239, 68, 68, 0.95)";
+          ctx.shadowBlur = 14 + 8 * pulse;
+          ctx.fill();
+          ctx.stroke();
+          // Pulsing red warning line from approaching hand to soldering iron
+          ctx.shadowBlur = 0;
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = "#fca5a5";
+          ctx.lineWidth = 2.2;
+          for (const hs of (hz.approaching_hands || [])) {
+            const hc = handCenters[String(hs).toLowerCase()];
+            if (hc) {
+              ctx.beginPath();
+              ctx.moveTo(hc.x, hc.y);
+              ctx.lineTo(hcx, hcy);
+              ctx.stroke();
+            }
+          }
+          // Bold crisp red "⚠ 주의" directly over the soldering iron without dark box clutter
+          ctx.font = "800 16px Malgun Gothic, system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(0, 0, 0, 0.95)";
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = "#ff4d4f";
+          ctx.fillText("⚠ 주의", hcx, Math.max(24, hy - 14));
+          ctx.font = "700 12px Malgun Gothic, system-ui, sans-serif";
+          ctx.fillStyle = "#fecaca";
+          ctx.fillText(hz.label || "고온 인두기", hcx, hcy);
+          ctx.restore();
+        } else {
+          // Subtle unobtrusive dashed red frame when hand is safely away
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.36)";
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 5]);
+          ctx.stroke();
+          ctx.font = "600 10.5px Malgun Gothic, system-ui, sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "bottom";
+          ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+          ctx.shadowBlur = 4;
+          ctx.fillStyle = "rgba(252, 165, 165, 0.72)";
+          ctx.fillText(`⚠ ${hz.label || "인두기"}`, hx + 4, Math.max(16, hy - 3));
+          ctx.restore();
+        }
+      }
+
+      // 1.8) Perspective-warped Markerless AR Drawer Slot Highlights (Steps 1-2)
+      const dOv = overlayState.drawerOverlay;
+      if (dOv && dOv.visible && !allDone) {
+        // Subtle outer cabinet quad frame
+        if (dOv.cabinet_quad && dOv.cabinet_quad.length === 4) {
+          ctx.save();
+          ctx.beginPath();
+          dOv.cabinet_quad.forEach(([qx, qy], idx) => {
+            const px = ox + qx * rw, py = oy + qy * rh;
+            if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.closePath();
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 6]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        let firstUnpickedSlot = null;
+        const dLeadSec = Math.min(0.055, rttSec * 0.55 + ageSec) * Math.exp(-ageSec * 12);
+        for (const sl of (dOv.slots || [])) {
+          if (!sl.quad || sl.quad.length !== 4) continue;
+          const dkin = overlayState.drawerKinematics[sl.id];
+          const sdx = Math.max(-0.06, Math.min(0.06, (dkin?.vx || 0) * dLeadSec));
+          const sdy = Math.max(-0.06, Math.min(0.06, (dkin?.vy || 0) * dLeadSec));
+          const pts = sl.quad.map(([qx, qy]) => [ox + (qx + sdx) * rw, oy + (qy + sdy) * rh]);
+          const scx = ox + (sl.cx + sdx) * rw, scy = oy + (sl.cy + sdy) * rh;
+          if (!sl.picked && !firstUnpickedSlot) firstUnpickedSlot = { sl, cx: scx, cy: scy };
+
+          const isVerifying = Boolean(sl.verifying && !sl.picked);
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.closePath();
+          if (sl.picked) {
+            ctx.fillStyle = "rgba(16, 185, 129, 0.12)";
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.65)";
+            ctx.lineWidth = 2.0;
+          } else if (isVerifying) {
+            ctx.fillStyle = `rgba(56, 189, 248, ${(0.12 + 0.10 * pulse).toFixed(3)})`;
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 3.8;
+            ctx.lineJoin = "round";
+            ctx.shadowColor = "rgba(56, 189, 248, 0.85)";
+            ctx.shadowBlur = 12 + 6 * pulse;
+          } else {
+            ctx.fillStyle = `rgba(16, 185, 129, ${(0.08 + 0.08 * pulse).toFixed(3)})`;
+            ctx.strokeStyle = "#10b981";
+            ctx.lineWidth = 3.6;
+            ctx.lineJoin = "round";
+            ctx.shadowColor = "rgba(16, 185, 129, 0.85)";
+            ctx.shadowBlur = 10 + 6 * pulse;
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          // Crisp corner accent ticks on the compartment outline so borders pop cleanly
+          if (!sl.picked) {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = isVerifying ? "#bae6fd" : "#a7f3d0";
+            ctx.lineWidth = 4.2;
+            ctx.lineCap = "round";
+            for (let i = 0; i < 4; i++) {
+              const prev = pts[(i + 3) % 4], curP = pts[i], next = pts[(i + 1) % 4];
+              const v1x = prev[0] - curP[0], v1y = prev[1] - curP[1];
+              const v2x = next[0] - curP[0], v2y = next[1] - curP[1];
+              const l1 = Math.max(1, Math.hypot(v1x, v1y)), l2 = Math.max(1, Math.hypot(v2x, v2y));
+              const c1 = Math.min(18, l1 * 0.24), c2 = Math.min(18, l2 * 0.24);
+              ctx.beginPath();
+              ctx.moveTo(curP[0] + (v1x / l1) * c1, curP[1] + (v1y / l1) * c1);
+              ctx.lineTo(curP[0], curP[1]);
+              ctx.lineTo(curP[0] + (v2x / l2) * c2, curP[1] + (v2y / l2) * c2);
+              ctx.stroke();
+            }
+          }
+
+          // Highlight the recognized Korean label text strip itself when detected via direct OCR
+          if (sl.text_quad && sl.text_quad.length === 4 && !sl.picked) {
+            const tpts = sl.text_quad.map(([qx, qy]) => [ox + (qx + sdx) * rw, oy + (qy + sdy) * rh]);
+            ctx.beginPath();
+            ctx.moveTo(tpts[0][0], tpts[0][1]);
+            for (let i = 1; i < 4; i++) ctx.lineTo(tpts[i][0], tpts[i][1]);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(250, 204, 21, 0.20)";
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+            ctx.fill();
+          }
+          ctx.restore();
+
+          const topY = Math.min(pts[0][1], pts[1][1]);
+          let pillTxt = `${sl.label} (${sl.position_hint})`;
+          if (sl.picked) pillTxt = `✓ ${sl.label}`;
+          else if (isVerifying) pillTxt = `${sl.label} · VLM 동작 확인 중...`;
+          else if (sl.vlm_label_verified) pillTxt = `${sl.label} · VLM 글자 확인`;
+          else if (sl.source === "ocr") pillTxt = `${sl.label} · 글자 인식`;
+          else if (sl.source === "ocr_grid") pillTxt = `${sl.label} · ${sl.read_text || "주변 라벨"}`;
+          drawGlassPill(
+            ctx, scx, Math.max(24, topY - 14), pillTxt,
+            sl.picked ? "#a7f3d0" : (isVerifying ? "#bae6fd" : "#6ee7b7"),
+            sl.picked ? "rgba(16, 185, 129, 0.5)" : (isVerifying ? "#38bdf8" : "#10b981")
+          );
+          if (!sl.picked && (isVerifying || sl.progress > 0.08)) {
+            drawProgressRing(ctx, scx, scy, 19, sl.progress, isVerifying ? "#38bdf8" : "#10b981");
+          }
+        }
+
+        // Animated curved arrow from user's hand directly to the next unpicked drawer slot
+        if (firstUnpickedSlot) {
+          const srcHand = handCenters.right || handCenters.left;
+          if (srcHand) {
+            drawCurvedGuideArrow(ctx, srcHand.x, srcHand.y, firstUnpickedSlot.cx, firstUnpickedSlot.cy, "#10b981", tSec);
+          }
+        }
+        return; // Don't clutter drawer AR view with bench YOLOE boxes while facing the drawer wall
+      }
+
+      // 2) Draw sleek AR corner reticles for current & next target objects
+      let primaryCurrentBox = null;
+      for (const item of overlayState.boxes) {
+        const b = item.bbox;
+        const x = ox + b.x1 * rw, y = oy + b.y1 * rh;
+        const w = (b.x2 - b.x1) * rw, h = (b.y2 - b.y1) * rh;
+        const isCurrent = item.role === "current" && !allDone;
+        if (isCurrent && !primaryCurrentBox) {
+          primaryCurrentBox = { item, x, y, w, h, cx: x + w * 0.5, cy: y + h * 0.5 };
+        }
+        drawCornerReticle(
+          ctx, x, y, w, h,
+          isCurrent ? "#10b981" : "rgba(148, 163, 184, 0.50)",
+          isCurrent ? 3.2 : 1.6,
+          isCurrent,
+          pulse
+        );
+        const pillText = isCurrent ? item.ko_name : `다음 · ${item.ko_name}`;
+        drawGlassPill(
+          ctx,
+          x + w * 0.5,
+          Math.max(48, y - 14),
+          pillText,
+          isCurrent ? "#6ee7b7" : "#cbd5e1",
+          isCurrent ? "rgba(16, 185, 129, 0.7)" : "rgba(148, 163, 184, 0.35)"
+        );
+      }
+
+      if (allDone || !curStep) return;
+
+      // 3) Spatial Next-Action AR Guides
+      if (curStep.placement_anchor) {
+        // Placement step (e.g., Step 3: place phone & cup on left and right sides of mouse)
+        const anchorObj = bestToolMap[curStep.placement_anchor];
+        if (anchorObj && anchorObj.bbox) {
+          const ab = anchorObj.bbox;
+          const ax = ox + ab.x1 * rw, ay = oy + ab.y1 * rh;
+          const aw = (ab.x2 - ab.x1) * rw, ah = (ab.y2 - ab.y1) * rh;
+          const acx = ax + aw * 0.5, acy = ay + ah * 0.5;
+
+          // Collect prior step objects (e.g., 핸드폰, 커피컵)
+          const priorNames = [];
+          for (let i = 0; i < curIdx; i++) {
+            for (const t of (steps[i].target_tools || [])) {
+              if (t.ko_name !== curStep.placement_anchor && !priorNames.includes(t.ko_name)) {
+                priorNames.push(t.ko_name);
+              }
+            }
+          }
+
+          // Check which sides already have a placed (non-lifted) object
+          let leftPlaced = null, rightPlaced = null;
+          const liftedObjs = [];
+          for (const pn of priorNames) {
+            const det = bestToolMap[pn];
+            if (!det || !det.bbox) continue;
+            const dcx = ox + ((det.bbox.x1 + det.bbox.x2) * 0.5) * rw;
+            const dcy = oy + ((det.bbox.y1 + det.bbox.y2) * 0.5) * rh;
+            if (liftedSet.has(pn)) {
+              liftedObjs.push({ name: pn, cx: dcx, cy: dcy });
+            } else if (dcx < acx - 20) {
+              leftPlaced = pn;
+            } else if (dcx > acx + 20) {
+              rightPlaced = pn;
+            }
+          }
+
+          // Draw sleek left & right landing pads flanking the mouse
+          const padW = Math.max(74, Math.min(118, rw * 0.21));
+          const padH = Math.max(58, Math.min(92, rh * 0.20));
+          const gap = Math.max(16, aw * 0.24);
+          const padY = Math.max(oy + 56, Math.min(oy + rh - padH - 12, acy - padH * 0.5));
+          const leftPadX = Math.max(ox + 10, ax - gap - padW);
+          const rightPadX = Math.min(ox + rw - padW - 10, ax + aw + gap);
+
+          const pads = [
+            { x: leftPadX, y: padY, cx: leftPadX + padW * 0.5, cy: padY + padH * 0.5, placed: leftPlaced, label: "왼쪽 배치" },
+            { x: rightPadX, y: padY, cx: rightPadX + padW * 0.5, cy: padY + padH * 0.5, placed: rightPlaced, label: "오른쪽 배치" },
+          ];
+          for (const pad of pads) {
+            ctx.save();
+            drawRoundedRectPath(ctx, pad.x, pad.y, padW, padH, 12);
+            if (pad.placed) {
+              ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+              ctx.strokeStyle = "#10b981";
+              ctx.lineWidth = 2.4;
+              ctx.fill();
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = `rgba(56, 189, 248, ${(0.08 + 0.06 * pulse).toFixed(3)})`;
+              ctx.strokeStyle = `rgba(56, 189, 248, ${(0.65 + 0.30 * pulse).toFixed(3)})`;
+              ctx.lineWidth = 2.2;
+              ctx.setLineDash([6, 5]);
+              ctx.fill();
+              ctx.stroke();
+            }
+            ctx.restore();
+            drawGlassPill(
+              ctx, pad.cx, pad.cy,
+              pad.placed ? `✓ ${pad.placed}` : `↓ ${pad.label}`,
+              pad.placed ? "#6ee7b7" : "#bae6fd",
+              pad.placed ? "#10b981" : "rgba(56, 189, 248, 0.65)"
+            );
+          }
+
+          // Guide arrows from each still-lifted object straight down to its nearest open landing pad
+          for (const lo of liftedObjs) {
+            const targetPad = (lo.cx <= acx)
+              ? (pads[0].placed ? pads[1] : pads[0])
+              : (pads[1].placed ? pads[0] : pads[1]);
+            drawCurvedGuideArrow(ctx, lo.cx, lo.cy, targetPad.cx, targetPad.cy - 8, "#38bdf8", tSec);
+          }
+
+          if (curComp > 0.03) {
+            drawProgressRing(ctx, acx, Math.max(74, ay - 36), 21, curComp, "#10b981");
+          }
+        }
+      } else if (primaryCurrentBox) {
+        // Hold / Lift step (e.g., Step 1 phone in left hand, Step 2 cup in right hand, or lab tool)
+        const pb = primaryCurrentBox;
+        const isTargetLifted = liftedSet.has(pb.item.ko_name);
+        if (curComp > 0.03) {
+          // Actively performing step -> crisp circular progress ring filling to 100%
+          drawProgressRing(ctx, pb.cx, Math.max(76, pb.y - 40), 22, curComp, "#10b981");
+        } else {
+          // Guide user cleanly toward the target object and upward lift
+          if (curStep.require_lift && !isTargetLifted) {
+            drawLiftChevrons(ctx, pb.cx, pb.y - 24, "#10b981", tSec);
+          }
+          const srcHand = reqHandLower
+            ? handCenters[reqHandLower]
+            : (handCenters.right || handCenters.left);
+          if (srcHand && !isTargetLifted) {
+            drawCurvedGuideArrow(ctx, srcHand.x, srcHand.y, pb.cx, pb.cy, "#10b981", tSec);
+          }
+        }
+      }
+    }
+
+    function startOverlayLoop() {
+      if (overlayState.rafId !== null) cancelAnimationFrame(overlayState.rafId);
+      let lastDrawMs = 0;
+      const tick = (nowMs) => {
+        if ((nowMs - lastDrawMs) >= 32) {
+          lastDrawMs = nowMs;
+          drawOverlayFrame();
+        }
+        overlayState.rafId = requestAnimationFrame(tick);
+      };
+      overlayState.rafId = requestAnimationFrame(tick);
+    }
+
+    function stopOverlayLoop() {
+      if (overlayState.rafId !== null) {
+        cancelAnimationFrame(overlayState.rafId);
+        overlayState.rafId = null;
+      }
+      overlayState.boxes = [];
+      overlayState.tools = [];
+      overlayState.hands = [];
+      overlayState.heldByHand = {};
+      overlayState.liftedTools = [];
+      overlayState.drawerOverlay = null;
+      overlayState.hazardOverlays = [];
+      overlayState.workspaceRoi = null;
+      overlayState.trackerState = null;
+      overlayState.handKinematics = {};
+      overlayState.drawerKinematics = {};
+      overlayState.recvMs = 0;
+      setClickMode("target");
+      lastHudStepId = null;
+      lastPipKey = "";
+      const hud = document.getElementById("visualGuideHud");
+      if (hud) hud.style.display = "none";
+      const pip = document.getElementById("schematicPip");
+      if (pip) pip.style.display = "none";
+      const toast = document.getElementById("stepDoneToast");
+      if (toast) toast.style.display = "none";
+      const canvas = document.getElementById("overlayCanvas");
+      canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function appendGuidance(g) {
+      const feed = document.getElementById("guidanceFeed");
+      const div = document.createElement("div");
+      div.className = "msg";
+      if (g.channel === "SCREEN_ONLY") div.classList.add("screen-only");
+      if (g.priority === "CONFIRM") div.classList.add("confirm");
+      if (g.type === "voice_qa") div.classList.add("qa");
+      const chBadge = "";
+      div.innerHTML = `<div><strong>${chBadge}${g.text}</strong></div>`
+        + (g.citation ? `<div class="cite">출처: ${g.citation}</div>` : "")
+        + `<div style="font-size:11px;color:var(--muted);margin-top:2px;">${g.type} · 신뢰도 ${Math.round((g.confidence || 1) * 100)}%</div>`;
+      feed.prepend(div);
+
+      if (g.channel === "AUDIO_AND_SCREEN") {
+        speakKorean(g.text, { isBriefing: g.type === "step_briefing" });
+      } else if (g.channel === "SCREEN_ONLY") {
+        showScreenOnlyBanner(g.text);
+      }
+      if (g.requires_response) {
+        document.getElementById("confirmText").textContent = g.text;
+        document.getElementById("confirmBanner").style.display = "block";
+      }
+      if (g.type === "voice_qa") {
+        document.getElementById("qaAnswerText").textContent = `Q&A: ${g.text}`;
+        document.getElementById("qaCiteText").textContent = g.citation ? `출처: ${g.citation}` : "";
+        document.getElementById("qaCitationBox").style.display = "block";
+      }
+    }
+
+    function handleServerEvent(data) {
+      if (data.preview_jpeg_b64) {
+        const img = document.getElementById("phonePreview");
+        img.src = "data:image/jpeg;base64," + data.preview_jpeg_b64;
+        img.style.display = "block";
+        document.getElementById("localVideo").style.display = "none";
+      }
+      if ("unified_overlay" in data) {
+        overlayState.unifiedOverlay = data.unified_overlay || null;
+        if (overlayState.unifiedOverlay && overlayState.unifiedOverlay.enabled) {
+          const aNow = performance.now();
+          overlayState.recvMs = aNow;
+          const activeArrowIds = new Set();
+          for (const ar of (overlayState.unifiedOverlay.arrows || [])) {
+            activeArrowIds.add(ar.id);
+            const prev = overlayState.arrowKinematics[ar.id];
+            let vx = 0, vy = 0;
+            if (prev) {
+              const dt = (aNow - prev.lastMs) / 1000;
+              if (dt >= 0.012 && dt <= 0.30) {
+                const ivx = (ar.cx - prev.cx) / dt;
+                const ivy = (ar.cy - prev.cy) / dt;
+                if (Math.hypot(ivx, ivy) < 0.02) {
+                  vx = 0; vy = 0;
+                } else {
+                  vx = prev.vx * 0.25 + ivx * 0.75;
+                  vy = prev.vy * 0.25 + ivy * 0.75;
+                }
+              }
+            }
+            overlayState.arrowKinematics[ar.id] = { cx: ar.cx, cy: ar.cy, vx, vy, lastMs: aNow };
+          }
+          for (const aid of Object.keys(overlayState.arrowKinematics)) {
+            if (!activeArrowIds.has(aid) && (aNow - overlayState.arrowKinematics[aid].lastMs) > 400) {
+              delete overlayState.arrowKinematics[aid];
+            }
+          }
+          if (overlayState.trackerState) updateVisualGuideHud(overlayState.trackerState);
+        }
+      }
+      if ("drawer_overlay" in data) {
+        overlayState.drawerOverlay = data.drawer_overlay || null;
+        const dNow = performance.now();
+        const activeSlotIds = new Set();
+        for (const sl of (overlayState.drawerOverlay?.slots || [])) {
+          if (typeof sl.cx !== "number" || typeof sl.cy !== "number") continue;
+          activeSlotIds.add(sl.id);
+          const prev = overlayState.drawerKinematics[sl.id];
+          let vx = 0, vy = 0;
+          if (prev) {
+            const dt = (dNow - prev.lastMs) / 1000;
+            if (dt >= 0.012 && dt <= 0.25) {
+              const ivx = (sl.cx - prev.cx) / dt;
+              const ivy = (sl.cy - prev.cy) / dt;
+              if (Math.hypot(ivx, ivy) < 0.025) {
+                vx = 0; vy = 0;
+              } else {
+                vx = prev.vx * 0.30 + ivx * 0.70;
+                vy = prev.vy * 0.30 + ivy * 0.70;
+              }
+            }
+          }
+          overlayState.drawerKinematics[sl.id] = { cx: sl.cx, cy: sl.cy, vx, vy, lastMs: dNow };
+        }
+        for (const sid of Object.keys(overlayState.drawerKinematics)) {
+          if (!activeSlotIds.has(sid) && (dNow - overlayState.drawerKinematics[sid].lastMs) > 300) {
+            delete overlayState.drawerKinematics[sid];
+          }
+        }
+      }
+      if ("hazard_overlays" in data) {
+        overlayState.hazardOverlays = data.hazard_overlays || [];
+      }
+      if ("workspace_roi" in data) {
+        overlayState.workspaceRoi = data.workspace_roi || null;
+      }
+      if (data.tracker_state) {
+        overlayState.trackerState = data.tracker_state;
+        renderSteps(data.tracker_state);
+        updateVisualGuideHud(data.tracker_state);
+        const cur = currentSop?.steps.find(s => s.id === data.tracker_state.current_step_id);
+        document.getElementById("telStep").textContent = cur ? `${cur.order}. ${cur.name}` : "-";
+        document.getElementById("telConf").textContent = Math.round((data.tracker_state.current_step_confidence || 0) * 100) + "%";
+        const timing = cur ? (data.tracker_state.step_timings || {})[cur.id] : null;
+        if (cur && cur.timer_sec && timing && timing.started_ts > 0) {
+          const elapsed = Math.max(0, (data.ts || Date.now()/1000) - timing.started_ts);
+          const rem = Math.max(0, Math.round(cur.timer_sec - elapsed));
+          const mm = String(Math.floor(rem / 60)).padStart(2, "0");
+          const ss = String(rem % 60).padStart(2, "0");
+          document.getElementById("telTimer").textContent = `${mm}:${ss}`;
+        } else {
+          document.getElementById("telTimer").textContent = "-";
+        }
+      }
+      if (data.perception) {
+        document.getElementById("telHand").textContent = data.perception.hand_motion_state + (data.perception.confirmed_gesture !== "NONE" ? ` (${data.perception.confirmed_gesture})` : "");
+        const heldMap = data.perception.held_by_hand || {};
+        const liftedSet = new Set(data.perception.lifted_tools || []);
+        const toolDisp = (data.perception.held_tools || []).map(t => {
+          const tags = [];
+          if (heldMap[t]) tags.push(heldMap[t].toLowerCase() === "left" ? "왼손" : "오른손");
+          if (liftedSet.has(t)) tags.push("들림");
+          return tags.length ? `${t}(${tags.join("·")})` : t;
+        });
+        document.getElementById("telTools").textContent = toolDisp.join(", ") || "-";
+        document.getElementById("telLat").textContent = `${Math.round(data.perception.pipeline_latency_ms)}ms (RTT ${Math.round(emaRttMs)}ms)`;
+        updateOverlayFromServer(data.highlight_boxes, data.perception.hands, data.perception.hand_motion_state, data.perception);
+      }
+      if (data.escalation_stats) {
+        const es = data.escalation_stats;
+        document.getElementById("telCalls").textContent = `${es.tier2_calls} / ${es.tier3_calls} / ${es.tier4_calls}`;
+      }
+      if (data.privacy_audit) {
+        const badge = document.getElementById("privacyBadge");
+        badge.textContent = `외부 미디어 전송 ${data.privacy_audit.external_media_bytes} byte`;
+        badge.className = data.privacy_audit.zero_external_media_verified ? "badge badge-ok" : "badge badge-warn";
+      }
+      if (data.voice_event && data.voice_event.raw_text) {
+        const sttEl = document.getElementById("lastStt");
+        if (sttEl) sttEl.textContent = `STT: "${data.voice_event.raw_text}" (${data.voice_event.intent})`;
+      }
+      for (const g of (data.guidances || [])) appendGuidance(g);
+    }
+
+    async function startSession() {
+      const prevSid = document.getElementById("prevSessionSelect").value || null;
+      const payload = {
+        sop_id: document.getElementById("sopSelect").value,
+        user_mode: document.getElementById("userModeSelect").value,
+        run_mode: document.getElementById("runModeSelect").value,
+        tier_profile: document.getElementById("tierSelect").value,
+        allow_omission_in_research: document.getElementById("allowOmissionCheck").checked,
+        save_raw_video: !document.getElementById("ramOnlyCheck").checked,
+        prev_session_id: prevSid,
+        tts_voice: document.getElementById("ttsVoiceSelect")?.value || "F1",
+      };
+      const res = await fetch("/api/sessions/start", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      currentSessionId = data.session_id;
+      currentSop = data.sop;
+      currentRunMode = payload.run_mode;
+      lastHudStepId = null;
+      document.getElementById("sessionIdLabel").textContent = currentSessionId;
+      document.getElementById("statusBadge").textContent = payload.run_mode === "silent_record" ? "기록 중" : "LIVE";
+      document.getElementById("statusBadge").className = "badge badge-ok";
+      document.body.classList.add("session-live");
+      toggleSettingsDrawer(false);
+      document.getElementById("btnStart").disabled = true;
+      document.getElementById("btnStop").disabled = false;
+      document.getElementById("btnMic").disabled = false;
+      document.getElementById("btnResetTargets").disabled = false;
+      document.getElementById("btnDrawerCal").disabled = false;
+      document.getElementById("btnBenchRoi").disabled = false;
+      document.getElementById("btnHazardZone").disabled = false;
+      document.getElementById("btnVlmCheck").disabled = false;
+      document.getElementById("guidanceFeed").innerHTML = "";
+      lastStepsKey = "";
+      renderSteps(null);
+      startOverlayLoop();
+
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      wsDash = new WebSocket(`${proto}//${location.host}/ws/dashboard/${currentSessionId}`);
+      wsDash.onmessage = (ev) => handleServerEvent(JSON.parse(ev.data));
+
+      wsIngest = new WebSocket(`${proto}//${location.host}/ws/ingest/${currentSessionId}`);
+      let frameInFlight = false;
+      let lastSendTs = 0;
+      const MIN_FRAME_INTERVAL_MS = 45; // smooth ~22 FPS cap without saturating browser/SSH tunnel
+
+      const camVal = document.getElementById("cameraSelect").value;
+      const sendOneFrame = () => {
+        if (!captureActive || !wsIngest || wsIngest.readyState !== WebSocket.OPEN) return;
+        const vid = document.getElementById("localVideo");
+        if (vid.readyState < 2) { setTimeout(sendOneFrame, 40); return; }
+        // Backpressure guard: if TCP buffer is draining, retry shortly instead of stalling the pump
+        if (wsIngest.bufferedAmount > 96000) { setTimeout(sendOneFrame, 120); return; }
+        const now = performance.now();
+        if (frameInFlight && (now - lastSendTs) < 600) return;
+        frameInFlight = true;
+        lastSendTs = now;
+        const vw = vid.videoWidth || 640, vh = vid.videoHeight || 480;
+        const curStepObj = (currentSop?.steps || []).find(s => s.id === overlayState.trackerState?.current_step_id)
+          || (currentSop?.steps || [])[0];
+        const isDrawerStep = Boolean(curStepObj && (curStepObj.phase === "drawer" || (curStepObj.target_drawer_ids || []).length > 0));
+        const maxDim = 960;
+        const jpegQ = isDrawerStep ? 0.80 : 0.72;
+        const scale = Math.min(1.0, maxDim / Math.max(vw, vh));
+        const cw = Math.max(64, Math.round((vw * scale) / 8) * 8);
+        const ch = Math.max(64, Math.round((vh * scale) / 8) * 8);
+        if (captureCanvas.width !== cw || captureCanvas.height !== ch) {
+          captureCanvas.width = cw;
+          captureCanvas.height = ch;
+        }
+        captureCtx.drawImage(vid, 0, 0, cw, ch);
+        captureCanvas.toBlob((blob) => {
+          if (captureActive && blob && wsIngest && wsIngest.readyState === WebSocket.OPEN) {
+            wsIngest.send(blob);
+          } else {
+            frameInFlight = false;
+          }
+        }, "image/jpeg", jpegQ);
+      };
+
+      const scheduleNextFrame = () => {
+        if (!captureActive) return;
+        const waitMs = Math.max(4, MIN_FRAME_INTERVAL_MS - (performance.now() - lastSendTs));
+        setTimeout(sendOneFrame, waitMs);
+      };
+
+      wsIngest.onmessage = () => {
+        const rtt = performance.now() - lastSendTs;
+        if (rtt > 5 && rtt < 600) emaRttMs = emaRttMs * 0.7 + rtt * 0.3;
+        frameInFlight = false;
+        scheduleNextFrame();
+      };
+
+      if (camVal !== "phone_remote") {
+        document.getElementById("localVideo").style.display = "block";
+        document.getElementById("phonePreview").style.display = "none";
+        const devConstraint = (camVal && !camVal.startsWith("cam_default_")) ? { exact: camVal } : undefined;
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: devConstraint, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
+          });
+        } catch (camErr) {
+          console.warn("HD getUserMedia failed, falling back to default constraints:", camErr);
+          mediaStream = await navigator.mediaDevices.getUserMedia({ video: devConstraint ? { deviceId: devConstraint } : true });
+        }
+        const vid = document.getElementById("localVideo");
+        vid.srcObject = mediaStream;
+        captureCanvas.width = 512; captureCanvas.height = 384;
+        captureActive = true;
+        wsIngest.onopen = () => scheduleNextFrame();
+        if (wsIngest.readyState === WebSocket.OPEN) scheduleNextFrame();
+        // Fast watchdog self-heals capture pump if a single frame ACK is delayed
+        frameTimer = setInterval(() => {
+          if (captureActive && wsIngest && wsIngest.bufferedAmount < 64000 && (!frameInFlight || (performance.now() - lastSendTs) > 550)) {
+            frameInFlight = false;
+            sendOneFrame();
+          }
+        }, 250);
+      }
+    }
+
+    async function stopSession() {
+      if (!currentSessionId) return;
+      captureActive = false;
+      clearInterval(frameTimer);
+      stopOverlayLoop();
+      clearTtsQueue();
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+      if (audioCtx) { await audioCtx.close(); audioCtx = null; micActive = false; }
+      if (wsIngest) wsIngest.close();
+      if (wsDash) wsDash.close();
+
+      const res = await fetch(`/api/sessions/${currentSessionId}/stop`, { method: "POST" });
+      const summary = await res.json();
+      document.getElementById("statusBadge").textContent = "종료 완료";
+      document.getElementById("statusBadge").className = "badge badge-info";
+      document.body.classList.remove("session-live");
+      const cp = document.getElementById("coachStepPill");
+      if (cp) cp.textContent = "종료";
+      document.getElementById("btnStart").disabled = false;
+      document.getElementById("btnStop").disabled = true;
+      document.getElementById("btnMic").disabled = true;
+      document.getElementById("btnResetTargets").disabled = true;
+      document.getElementById("btnDrawerCal").disabled = true;
+      document.getElementById("btnBenchRoi").disabled = true;
+      document.getElementById("btnHazardZone").disabled = true;
+      document.getElementById("btnVlmCheck").disabled = true;
+      const link = document.getElementById("reviewLink");
+      link.href = `/review?session=${encodeURIComponent(currentSessionId)}`;
+      link.style.display = "inline";
+      console.log("Session finalized:", summary);
+    }
+
+    function downsampleTo16k(float32Arr, inSampleRate) {
+      const targetRate = 16000;
+      if (inSampleRate === targetRate) return float32Arr;
+      const ratio = inSampleRate / targetRate;
+      const outLen = Math.max(1, Math.floor(float32Arr.length / ratio));
+      const out = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const srcIdx = i * ratio;
+        const idx0 = Math.floor(srcIdx);
+        const idx1 = Math.min(float32Arr.length - 1, idx0 + 1);
+        const frac = srcIdx - idx0;
+        out[i] = float32Arr[idx0] * (1 - frac) + float32Arr[idx1] * frac;
+      }
+      return out;
+    }
+
+    async function toggleMic() {
+      if (!wsIngest || wsIngest.readyState !== WebSocket.OPEN) return;
+      if (micActive) {
+        if (audioCtx) await audioCtx.close();
+        audioCtx = null; micActive = false;
+        document.getElementById("micMeter").value = 0;
+        document.getElementById("btnMic").textContent = "마이크 켜기";
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      audioCtx = new AudioContext();
+      const src = audioCtx.createMediaStreamSource(stream);
+      const proc = audioCtx.createScriptProcessor(4096, 1, 1);
+      proc.onaudioprocess = (e) => {
+        if (!wsIngest || wsIngest.readyState !== WebSocket.OPEN) return;
+        // Auto-mute mic upload while TTS is speaking (+550ms reverb tail) to prevent speaker echo STT
+        const isMutedByTts = ttsSpeaking || (window.speechSynthesis && window.speechSynthesis.speaking) || (performance.now() < ttsMuteUntilMs);
+        if (isMutedByTts) {
+          document.getElementById("micMeter").value = 0;
+          return;
+        }
+        const rawF32 = e.inputBuffer.getChannelData(0);
+        const f32 = downsampleTo16k(rawF32, audioCtx.sampleRate);
+        let sumSq = 0;
+        const i16 = new Int16Array(f32.length);
+        for (let i = 0; i < f32.length; i++) {
+          sumSq += f32[i] * f32[i];
+          i16[i] = Math.max(-32768, Math.min(32767, f32[i] * 32767));
+        }
+        document.getElementById("micMeter").value = Math.sqrt(sumSq / Math.max(1, f32.length));
+        const bytes = new Uint8Array(i16.buffer);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        wsIngest.send(JSON.stringify({ type: "audio_pcm", pcm_b64: btoa(bin) }));
+      };
+      src.connect(proc); proc.connect(audioCtx.destination);
+      micActive = true;
+      document.getElementById("btnMic").textContent = "마이크 끄기";
+    }
+
+    async function quickVoice(text) {
+      if (!currentSessionId || !text.trim()) return;
+      await fetch(`/api/sessions/${currentSessionId}/voice`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text })
+      });
+    }
+
+    document.getElementById("btnStart").onclick = startSession;
+    document.getElementById("btnStop").onclick = stopSession;
+    document.getElementById("btnMic").onclick = toggleMic;
+    document.getElementById("btnSendVoice").onclick = () => {
+      const inp = document.getElementById("voiceInput");
+      quickVoice(inp.value);
+      inp.value = "";
+    };
+    document.getElementById("voiceInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("btnSendVoice").click();
+    });
+
+    loadSops();
+    populateCameras();
+  </script>
+</body>
+</html>

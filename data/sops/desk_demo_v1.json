@@ -1,0 +1,91 @@
+{
+  "sop_id": "desk_demo_v1",
+  "title": "책상 실시간 데모 (마우스 → 머그컵 → 노트)",
+  "version": 1,
+  "raw_text": "1. 마우스 조작: 검은 마우스를 잡고 시약 A 0.48g을 음성으로 기록한다.\n2. 머그컵 이동: 흰색 머그컵을 집어 옮기고 용매 10mL를 기록한다.\n3. 노트 정리: 펜과 연구노트를 확인하고 관찰 메모를 남긴다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "name": "마우스 조작 (정량 시뮬레이션)",
+      "description": "장갑 낀 손으로 검은 마우스를 잡고 정량 수치를 기록한다.",
+      "prerequisites": [],
+      "target_tools": [
+        {
+          "ko_name": "마우스",
+          "visual_prompts": ["computer mouse", "black mouse"],
+          "distinct_group": "solid_tool"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["저울 영점 확인하세요 (테스트: 마우스를 잡아보세요)"],
+      "required_metrics": [
+        {
+          "key": "reagent_a_mass",
+          "label": "시약 A 질량",
+          "unit": "g",
+          "prev_value": 0.48,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "마우스 조작을 마치고 손을 뗌"
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "name": "머그컵 이동 (분주 시뮬레이션)",
+      "description": "흰색 머그컵을 손으로 잡고 이동하며 용매 부피를 기록한다.",
+      "prerequisites": ["step_1"],
+      "target_tools": [
+        {
+          "ko_name": "머그컵",
+          "visual_prompts": ["white mug", "coffee mug", "cup"],
+          "distinct_group": "liquid_tool"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["컵이 기울어지지 않게 주의하세요"],
+      "required_metrics": [
+        {
+          "key": "solvent_vol",
+          "label": "용매 부피",
+          "unit": "mL",
+          "prev_value": 10.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": 120.0,
+      "safety_reminders": [],
+      "completion_cue": "머그컵을 옮긴 뒤 책상에 내려놓음"
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "name": "노트 정리 (기록 확인)",
+      "description": "펜과 연구노트를 확인하고 특이사항 메모를 남긴다.",
+      "prerequisites": ["step_2"],
+      "target_tools": [
+        {
+          "ko_name": "펜",
+          "visual_prompts": ["pen", "marker"],
+          "distinct_group": "writing_tool"
+        },
+        {
+          "ko_name": "연구노트",
+          "visual_prompts": ["notebook", "book"],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["모든 기록 수치가 맞는지 확인하세요"],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "노트 확인을 마치고 펜을 내려놓음"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

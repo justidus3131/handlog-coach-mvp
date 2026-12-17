@@ -1,0 +1,76 @@
+{
+  "sop_id": "practice_phone_cup_mouse_v1",
+  "title": "연습용 시나리오 (핸드폰 왼손 → 커피컵 오른손 → 마우스 양쪽 배치)",
+  "version": 1,
+  "strict_sequential": true,
+  "raw_text": "1. 핸드폰 왼손에 들기: 책상 위 핸드폰을 왼손으로 집어 든다.\n2. 커피컵 오른손에 들기: 왼손에 핸드폰을 든 상태에서 오른손으로 플라스틱 커피컵을 집어 든다.\n3. 마우스 양쪽에 각각 내려놓기: 마우스를 기준으로 양쪽(왼쪽·오른쪽)에 핸드폰과 커피컵을 각각 내려놓는다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "name": "핸드폰 왼손에 들기",
+      "description": "책상 위 핸드폰을 왼손으로 안정적으로 들어 올린다.",
+      "prerequisites": [],
+      "target_tools": [
+        {
+          "ko_name": "핸드폰",
+          "visual_prompts": ["cell phone", "smartphone", "mobile phone", "black smartphone", "black phone", "phone"],
+          "distinct_group": "phone_obj"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["핸드폰을 왼손으로 들어 올려 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "왼손으로 핸드폰을 책상에서 들어 올리고 있음",
+      "required_hand": "Left",
+      "require_lift": true
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "name": "커피컵 오른손에 들기",
+      "description": "왼손에 핸드폰을 유지한 채 오른손으로 플라스틱 커피컵을 들어 올린다.",
+      "prerequisites": ["step_1"],
+      "target_tools": [
+        {
+          "ko_name": "커피컵",
+          "visual_prompts": ["plastic cup", "coffee cup", "iced coffee cup", "cup", "takeout cup"],
+          "distinct_group": "cup_obj"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["플라스틱 커피컵을 오른손으로 들어 올려 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "오른손으로 플라스틱 커피컵을 책상에서 들어 올리고 있음",
+      "required_hand": "Right",
+      "require_lift": true
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "name": "마우스 양쪽에 각각 내려놓기",
+      "description": "책상 위 마우스를 기준으로 양쪽(왼쪽·오른쪽)에 핸드폰과 커피컵을 각각 내려놓는다.",
+      "prerequisites": ["step_2"],
+      "target_tools": [
+        {
+          "ko_name": "마우스",
+          "visual_prompts": ["computer mouse", "wireless mouse", "black mouse"],
+          "distinct_group": "anchor_obj"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["마우스 왼쪽과 오른쪽에 핸드폰과 커피컵을 각각 내려놓아 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "마우스 양쪽에 핸드폰과 플라스틱 커피컵이 각각 놓이고 손을 뗌",
+      "placement_anchor": "마우스"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

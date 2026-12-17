@@ -1,0 +1,121 @@
+{
+  "sop_id": "syringe_dilution_v1",
+  "title": "주사기 용액 희석·혼합 표준 프로토콜 (웻랩 모사 2안)",
+  "version": 1,
+  "raw_text": "1. 원액 분주: 눈금 주사기로 원액 10mL를 채취해 혼합 머그컵에 투입한다.\n2. 희석수 투입: 계량컵으로 희석수 50mL를 추가한다.\n3. 교반 혼합: 금속 스푼으로 20초간 균일하게 교반한다.\n4. 라벨링 및 관찰: 유성 매직으로 시료 번호를 표기하고 색상 관찰 메모를 남긴다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "name": "원액 분주",
+      "description": "눈금 주사기로 원액 10mL를 채취해 혼합 머그컵에 투입한다.",
+      "prerequisites": [],
+      "target_tools": [
+        {
+          "ko_name": "주사기",
+          "visual_prompts": ["plastic syringe", "syringe", "pipette"],
+          "distinct_group": "liquid_tool"
+        },
+        {
+          "ko_name": "머그컵",
+          "visual_prompts": ["white mug", "coffee mug", "cup"],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "pipetting_zone",
+      "cautions": ["주사기 내 기포를 제거한 뒤 눈금을 확인하세요"],
+      "required_metrics": [
+        {
+          "key": "stock_vol",
+          "label": "원액 부피",
+          "unit": "mL",
+          "prev_value": 10.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "원액 투입을 마치고 주사기를 내려놓음"
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "name": "희석수 투입",
+      "description": "계량컵으로 희석수 50mL를 혼합 머그컵에 추가한다.",
+      "prerequisites": ["step_1"],
+      "target_tools": [
+        {
+          "ko_name": "계량컵",
+          "visual_prompts": ["measuring cup", "pitcher", "bottle"],
+          "distinct_group": "liquid_tool"
+        },
+        {
+          "ko_name": "머그컵",
+          "visual_prompts": ["white mug", "coffee mug", "cup"],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "pipetting_zone",
+      "cautions": ["희석수 투입량을 음성으로 말씀해 주세요"],
+      "required_metrics": [
+        {
+          "key": "diluent_vol",
+          "label": "희석수 부피",
+          "unit": "mL",
+          "prev_value": 50.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "희석수 투입 후 계량컵을 내려놓음"
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "name": "교반 혼합",
+      "description": "금속 스푼으로 20초간 균일하게 교반한다.",
+      "prerequisites": ["step_2"],
+      "target_tools": [
+        {
+          "ko_name": "스푼",
+          "visual_prompts": ["metal spoon", "spoon"],
+          "distinct_group": "solid_tool"
+        },
+        {
+          "ko_name": "머그컵",
+          "visual_prompts": ["white mug", "coffee mug", "cup"],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "mixing_zone",
+      "cautions": ["튀지 않게 일정 속도로 20초간 교반하세요"],
+      "required_metrics": [],
+      "timer_sec": 20.0,
+      "safety_reminders": [],
+      "completion_cue": "교반을 끝내고 스푼을 내려놓음"
+    },
+    {
+      "id": "step_4",
+      "order": 4,
+      "name": "라벨링 및 관찰",
+      "description": "매직으로 시료 번호를 표기하고 색상 관찰 메모를 남긴다.",
+      "prerequisites": ["step_3"],
+      "target_tools": [
+        {
+          "ko_name": "매직",
+          "visual_prompts": ["marker", "pen"],
+          "distinct_group": "writing_tool"
+        }
+      ],
+      "work_zone": "general_bench",
+      "cautions": ["희석 후 색상 변화를 '메모:'로 기록하세요"],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "라벨링과 관찰 메모를 마치고 매직을 내려놓음"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

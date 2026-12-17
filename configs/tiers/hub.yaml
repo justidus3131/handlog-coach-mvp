@@ -1,0 +1,8 @@
+# Hub-tier setting (350k KRW edge hub equivalent): Tier 1 + Tier 2 (2B VLM).
+session:
+  tier_profile: "hub"
+
+escalation:
+  enable_tier2: true
+  enable_tier3: false
+  enable_tier4_confirm: true

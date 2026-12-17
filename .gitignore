@@ -1,0 +1,49 @@
+# Python & virtual environments
+.venv/
+.venv-vllm/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# Model weights & binaries
+*.pt
+*.pth
+*.ts
+*.onnx
+*.task
+*.bin
+*.safetensors
+models/
+
+# Recorded sessions, photos, videos, audio, exports, reports (source-code-only repo)
+data/sessions/
+data/day1/
+data/assets/
+data/day1_*.json
+data/appendix_c/
+data/internal/
+docs/
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wav
+*.mp3
+*.pdf
+*.xlsx
+
+# Separate Android helper project & IDE files
+edge_assistant_android/
+.vscode/
+.idea/
+.DS_Store
+*.log

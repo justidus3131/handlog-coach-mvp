@@ -1,0 +1,222 @@
+{
+  "sop_id": "arduino_assembly_v1",
+  "title": "아두이노 우노 조립 (서랍 부품 3종 찾기 → 작업대 회로 조립 5단계)",
+  "version": 3,
+  "strict_sequential": true,
+  "drawer_ref_image": "data/assets/arduino_drawer_ref.jpg",
+  "drawer_slots": {
+    "arduino_uno": {
+      "label": "아두이노 우노",
+      "position_hint": "왼쪽 1열 1행 (맨 위)",
+      "ref_bbox": [0.195, 0.062, 0.305, 0.145]
+    },
+    "breadboard": {
+      "label": "브레드보드",
+      "position_hint": "왼쪽 1열 8행 (이미 꺼내짐)",
+      "ref_bbox": [0.190, 0.652, 0.300, 0.736]
+    },
+    "ultrasonic_sensor": {
+      "label": "초음파센서",
+      "position_hint": "왼쪽 3열 8행 (노란 라벨)",
+      "ref_bbox": [0.425, 0.652, 0.533, 0.736]
+    },
+    "jumper_wires": {
+      "label": "전선 / 점퍼선",
+      "position_hint": "오른쪽 1열 2행 (이미 꺼내짐)",
+      "ref_bbox": [0.548, 0.158, 0.653, 0.240]
+    },
+    "mini_dc_motor": {
+      "label": "미니 DC모터",
+      "position_hint": "오른쪽 2열 5행 (노란 기어)",
+      "ref_bbox": [0.656, 0.415, 0.758, 0.495]
+    },
+    "led_green": {
+      "label": "LED 녹",
+      "position_hint": "오른쪽 2열 9행 (녹색 LED)",
+      "ref_bbox": [0.658, 0.745, 0.758, 0.822]
+    },
+    "motor_driver": {
+      "label": "모터드라이버",
+      "position_hint": "오른쪽 1열 6행",
+      "ref_bbox": [0.548, 0.496, 0.653, 0.576]
+    }
+  },
+  "hazard_zones": [],
+  "visual_hazards": [],
+  "raw_text": "사전 준비: 브레드보드(만능기판)와 전선(점퍼선)은 이미 작업대에 꺼내져 있다.\n1. 서랍에서 아두이노 우노(좌 1열 1행 맨 위), 초음파센서(좌 3열 8행 노란 라벨), LED 녹(우 2열 9행)을 꺼낸다.\n2. 작업대 매트 위에 아두이노 우노와 준비된 브레드보드를 나란히 배치한다.\n3. 브레드보드에 초음파센서(HC-SR04)와 녹색 LED를 꽂는다(LED 긴 다리가 +극).\n4. 준비된 점퍼선으로 전원(5V 빨강, GND 검정)과 신호핀(Trig→D9, Echo→D10, LED→D13)을 연결한다.\n5. 전원/USB 연결 전 5V·GND 합선 여부와 LED 극성을 최종 확인한다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "phase": "drawer",
+      "name": "서랍에서 아두이노 우노 · 초음파센서 · LED 녹 꺼내기",
+      "description": "브레드보드와 전선은 이미 준비됨. 서랍에서 아두이노 우노(좌 1열 1행 맨 위), 초음파센서(좌 3열 8행), LED 녹(우 2열 9행) 3가지를 꺼낸다.",
+      "prerequisites": [],
+      "target_drawer_ids": ["arduino_uno", "ultrasonic_sensor", "led_green"],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board", "prototype circuit board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "초음파센서",
+          "visual_prompts": ["ultrasonic sensor", "small blue electronic sensor", "electronic sensor module"],
+          "distinct_group": "sensor_obj"
+        }
+      ],
+      "work_zone": "drawer_wall",
+      "cautions": ["아두이노 나노·메가와 헷갈리지 않게 맨 위 '아두이노 우노', 노란 라벨 '초음파센서', 'LED 녹' 3가지를 꺼내 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "아두이노 우노, 초음파센서, 녹색 LED를 모두 서랍에서 꺼냄"
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "phase": "bench",
+      "name": "작업대 매트에 아두이노 · 브레드보드 배치",
+      "description": "작업대의 파란/커팅 매트 위에 방금 꺼낸 아두이노 우노와 이미 준비된 브레드보드를 나란히 놓는다.",
+      "prerequisites": ["step_1"],
+      "vlm_verify_complete": true,
+      "schematic_id": "arduino_place",
+      "wiring_guide": [
+        "매트 왼쪽에 아두이노 우노, 오른쪽에 브레드보드(사전 준비) 나란히 배치",
+        "두 보드가 모두 매트 위에 놓이면 VLM이 확인 후 다음 단계로 이동",
+        "필요시 '작업 매트 ROI'로 배경 잡물 차단"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board", "prototype circuit board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["breadboard", "brown circuit board", "orange circuit board", "perfboard"],
+          "distinct_group": "breadboard_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["작업대 매트 위에 아두이노 우노와 브레드보드를 나란히 배치해 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "아두이노와 브레드보드가 작업대 매트 위에 안정적으로 배치됨"
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "phase": "bench",
+      "name": "브레드보드에 초음파센서 · 녹색 LED 장착",
+      "description": "브레드보드 중앙 영역에 초음파센서(HC-SR04) 4핀과 녹색 LED를 극성에 맞춰 꽂는다.",
+      "prerequisites": ["step_2"],
+      "manual_confirm_complete": true,
+      "schematic_id": "arduino_sensor_led",
+      "wiring_guide": [
+        "초음파센서(HC-SR04): 브레드보드 상단 4열에 VCC·Trig·Echo·GND 순으로 장착",
+        "녹색 LED: 긴 다리(+ 애노드)가 신호쪽, 짧은 다리(- 캐소드)가 GND 쪽",
+        "장착이 끝나면 '꽂았어' / '다음 단계' 또는 엄지 👍"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["breadboard", "brown circuit board", "orange circuit board", "perfboard"],
+          "distinct_group": "breadboard_obj"
+        },
+        {
+          "ko_name": "초음파센서",
+          "visual_prompts": ["ultrasonic sensor", "small blue electronic sensor", "electronic sensor module"],
+          "distinct_group": "sensor_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["녹색 LED 긴 다리가 +극, 짧은 다리가 -극(GND)인지 확인하세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "브레드보드에 초음파센서와 녹색 LED가 올바르게 꽂혀 있음"
+    },
+    {
+      "id": "step_4",
+      "order": 4,
+      "phase": "bench",
+      "name": "점퍼선 배선 연결 (전원 · 신호핀)",
+      "description": "이미 준비된 점퍼선으로 아두이노 5V/GND 전원과 초음파센서(D9/D10), 녹색 LED(D13) 신호선을 연결한다.",
+      "prerequisites": ["step_3"],
+      "manual_confirm_complete": true,
+      "schematic_id": "arduino_wiring",
+      "wiring_guide": [
+        "전원: 아두이노 5V → 브레드보드 +라인(빨강) / GND → -라인(검정)",
+        "초음파센서: VCC→5V, GND→GND, Trig→D9(노랑), Echo→D10(초록)",
+        "녹색 LED: 긴 다리(+극) → 저항 → D13(파랑), 짧은 다리 → GND",
+        "완료 시 '배선 끝' 또는 엄지 👍 / '확인해줘'(VLM 점검)"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "점퍼선",
+          "visual_prompts": ["jumper wires", "colorful electrical wires", "red wire", "wire bundle"],
+          "distinct_group": "wire_obj"
+        },
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board", "prototype circuit board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["breadboard", "brown circuit board", "orange circuit board", "perfboard"],
+          "distinct_group": "breadboard_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["5V(빨강)와 GND(검정)가 같은 열에 꽂히지 않게 주의하세요. 핀이 헷갈리면 'Trig 몇 번 핀이야?'라고 물어보세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "전원선(5V/GND)과 신호선(D9, D10, D13)이 아두이노와 브레드보드 사이에 연결됨"
+    },
+    {
+      "id": "step_5",
+      "order": 5,
+      "phase": "bench",
+      "name": "전원 연결 전 극성 · 합선 최종 점검",
+      "description": "USB/전원을 연결하기 전 5V-GND 합선 여부, 녹색 LED 극성, 핀 접촉 상태를 최종 점검한다.",
+      "prerequisites": ["step_4"],
+      "manual_confirm_complete": true,
+      "schematic_id": "arduino_safety",
+      "wiring_guide": [
+        "체크 1: 5V(빨강) ↔ GND(검정) 직접 합선(쇼트) 없음",
+        "체크 2: 초음파센서 VCC/GND 역극성 없음",
+        "체크 3: 카메라에 보드를 가까이 비춰 'VLM 점검' 후 USB 연결",
+        "점검이 끝나면 '완료' 또는 엄지 👍"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board", "prototype circuit board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "니퍼",
+          "visual_prompts": ["wire cutters", "red pliers", "flush cutter"],
+          "distinct_group": "hand_tool"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["전원 연결 전에 5V와 GND가 합선되지 않았는지 확인하셨나요? 보드를 카메라에 가까이 대고 VLM 점검을 눌러보세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [
+        {
+          "interval_sec": 45.0,
+          "message": "전원 연결 전 극성과 합선 여부를 한 번 더 확인하셨나요?"
+        }
+      ],
+      "completion_cue": "배선 안전 점검을 완료하고 최종 확인 응답을 함"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

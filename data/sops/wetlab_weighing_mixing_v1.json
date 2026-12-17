@@ -1,0 +1,186 @@
+{
+  "sop_id": "wetlab_weighing_mixing_v1",
+  "title": "시약 정량 및 혼합 일반 절차 (샘플)",
+  "version": 1,
+  "raw_text": "1. 시약 정량: 전자저울 영점을 확인하고 스패튀라로 시약 A 0.50g을 칭량지에 정량한다.\n2. 용매 분주: 마이크로피펫으로 증류수 10mL를 비커에 분주한다.\n3. 교반 혼합: 시약을 비커에 투입하고 교반기에서 500rpm으로 3분간 교반한다.\n4. 열처리 안정화: 핫플레이트 60도에서 10분간 유지하며 용해 상태를 관찰한다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "name": "시약 정량",
+      "description": "전자저울 영점을 확인하고 스패튀라로 시약 A를 정량한다.",
+      "prerequisites": [],
+      "target_tools": [
+        {
+          "ko_name": "스패튀라",
+          "visual_prompts": [
+            "metal spatula",
+            "lab scoop"
+          ],
+          "distinct_group": "solid_tool"
+        },
+        {
+          "ko_name": "전자저울",
+          "visual_prompts": [
+            "digital scale",
+            "analytical balance"
+          ],
+          "distinct_group": "equipment"
+        }
+      ],
+      "work_zone": "balance_zone",
+      "cautions": [
+        "저울 영점 확인하세요"
+      ],
+      "required_metrics": [
+        {
+          "key": "reagent_a_mass",
+          "label": "시약 A 투입량",
+          "unit": "g",
+          "prev_value": 0.48,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "칭량 완료 후 스패튀라를 내려놓고 저울 앞을 떠남"
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "name": "용매 분주",
+      "description": "피펫으로 용매를 비커에 정확히 분주한다.",
+      "prerequisites": [
+        "step_1"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "피펫",
+          "visual_prompts": [
+            "micropipette",
+            "pipette"
+          ],
+          "distinct_group": "liquid_tool"
+        },
+        {
+          "ko_name": "비커",
+          "visual_prompts": [
+            "glass beaker",
+            "beaker"
+          ],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "pipetting_zone",
+      "cautions": [
+        "피펫 팁 체결 상태를 확인하세요"
+      ],
+      "required_metrics": [
+        {
+          "key": "solvent_vol",
+          "label": "용매 부피",
+          "unit": "mL",
+          "prev_value": 10.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "피펫을 거치대에 내려놓음"
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "name": "교반 혼합",
+      "description": "정량한 시약을 비커에 넣고 교반기에서 균일하게 혼합한다.",
+      "prerequisites": [
+        "step_1",
+        "step_2"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "비커",
+          "visual_prompts": [
+            "glass beaker",
+            "beaker"
+          ],
+          "distinct_group": "vessel"
+        },
+        {
+          "ko_name": "교반기",
+          "visual_prompts": [
+            "magnetic stirrer",
+            "hot plate stirrer"
+          ],
+          "distinct_group": "equipment"
+        }
+      ],
+      "work_zone": "mixing_zone",
+      "cautions": [
+        "교반 바가 튀지 않게 서서히 RPM을 올리세요"
+      ],
+      "required_metrics": [
+        {
+          "key": "stir_rpm",
+          "label": "교반 속도",
+          "unit": "rpm",
+          "prev_value": 500.0,
+          "tolerance_pct": 10.0
+        }
+      ],
+      "timer_sec": 180.0,
+      "safety_reminders": [],
+      "completion_cue": "교반기 위 비커가 안정적으로 회전 중이거나 교반 종료 후 비커를 내림"
+    },
+    {
+      "id": "step_4",
+      "order": 4,
+      "name": "열처리 안정화",
+      "description": "핫플레이트에서 설정 온도로 열처리하며 상태를 기록한다.",
+      "prerequisites": [
+        "step_3"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "핫플레이트",
+          "visual_prompts": [
+            "hot plate",
+            "magnetic stirrer"
+          ],
+          "distinct_group": "equipment"
+        },
+        {
+          "ko_name": "바이알",
+          "visual_prompts": [
+            "small glass vial",
+            "sample vial"
+          ],
+          "distinct_group": "vessel"
+        }
+      ],
+      "work_zone": "heating_zone",
+      "cautions": [
+        "열판 화상에 주의하고 온도를 확인하세요"
+      ],
+      "required_metrics": [
+        {
+          "key": "heat_temp",
+          "label": "열처리 온도",
+          "unit": "°C",
+          "prev_value": 60.0,
+          "tolerance_pct": 5.0
+        }
+      ],
+      "timer_sec": 600.0,
+      "safety_reminders": [
+        {
+          "interval_sec": 300.0,
+          "message": "온도와 환기 상태를 확인하세요"
+        }
+      ],
+      "completion_cue": "열처리 완료 후 시료를 내리고 안전 위치로 이동함"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

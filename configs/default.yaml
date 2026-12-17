@@ -1,0 +1,103 @@
+# HandLog Coach MVP Default Configuration
+
+server:
+  host: "127.0.0.1"
+  port: 8000
+
+session:
+  # "research" (omission suspicion OFF by default) | "onboarding" (omission suspicion ON)
+  user_mode: "research"
+  # "full_guidance" (Run 2) | "silent_record" (Run 1 baseline)
+  run_mode: "full_guidance"
+  save_raw_video: true
+  data_dir: "data"
+  tier_profile: "upper"
+
+perception:
+  target_fps: 12
+  mediapipe:
+    min_hand_detection_confidence: 0.35
+    min_tracking_confidence: 0.35
+    num_hands: 2
+    pause_velocity_threshold: 0.035
+    pause_duration_sec: 1.2
+    thumb_debounce_sec: 0.6
+    clahe_preprocess: false
+    hand_model_path: "models/hand_landmarker.task"
+    gesture_model_path: "models/gesture_recognizer.task"
+  yoloe:
+    model_name: "yoloe-11s-seg.pt"
+    conf_threshold: 0.22
+    iou_threshold: 0.45
+    device: "auto"
+  hoi:
+    proximity_threshold: 0.18
+    edge_gap_threshold: 0.045
+    smooth_window_frames: 5
+  stt:
+    model_size: "small"
+    device: "auto"
+    compute_type: "auto"
+    language: "ko"
+    vad_filter: true
+    sample_rate: 16000
+    chunk_sec: 2.0
+
+tracker:
+  tick_hz: 4.0
+  tool_weight: 2.4
+  zone_weight: 1.2
+  # 12/6 internal benchmark fallback knob: raise to prioritize voice step transitions
+  voice_weight: 3.0
+  vlm_weight: 4.0
+  stay_prob: 0.82
+  advance_prob: 0.14
+  skip_prob: 0.03
+  back_prob: 0.01
+  high_conf_threshold: 0.78
+  low_conf_threshold: 0.48
+  completion_threshold: 0.65
+  min_dwell_sec: 2.0
+
+escalation:
+  enable_tier2: true
+  enable_tier3: true
+  enable_tier4_confirm: true
+  tier2_min_interval_sec: 12.0
+  tier2_vlm_conf_threshold: 0.65
+  tier4_step_cooldown_sec: 30.0
+  stale_response_sec: 12.0
+  max_keyframes_per_check: 4
+
+vlm:
+  # Hard privacy policy: raw media never leaves local/private lab network
+  allow_external_media: false
+  allow_external_text: false
+  tier2:
+    provider: "openai_compatible"
+    # vLLM GPU server (./scripts/vllm_server.sh Qwen/Qwen3-VL-2B-Instruct 8001 0.25)
+    # To switch back to Ollama: base_url="http://127.0.0.1:11434/v1", model="qwen3-vl:2b"
+    base_url: "http://127.0.0.1:8001/v1"
+    api_key: "EMPTY"
+    model: "Qwen/Qwen3-VL-2B-Instruct"
+    timeout_sec: 15.0
+    max_tokens: 256
+    temperature: 0.1
+  tier3:
+    provider: "openai_compatible"
+    # vLLM GPU server (./scripts/vllm_tier3_server.sh Qwen/Qwen3-VL-30B-A3B-Instruct-FP8 8002 0.68)
+    # On GB10 (128GB): model="Qwen/Qwen3.5-35B-A3B"
+    base_url: "http://127.0.0.1:8002/v1"
+    api_key: "EMPTY"
+    model: "Qwen/Qwen3-VL-30B-A3B-Instruct-FP8"
+    timeout_sec: 45.0
+    max_tokens: 1024
+    temperature: 0.2
+
+guidance:
+  cooldown_sec: 10.0
+  defer_while_moving: true
+  max_defer_sec: 8.0
+  screen_only_conf_threshold: 0.60
+  conditional_wrong_tool: false
+  conditional_completion_vlm: false

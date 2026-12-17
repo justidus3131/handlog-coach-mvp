@@ -1,0 +1,8 @@
+# Phone-tier setting: Tier 1 on-device only (MediaPipe + YOLOE + Viterbi). No VLM.
+session:
+  tier_profile: "phone"
+
+escalation:
+  enable_tier2: false
+  enable_tier3: false
+  enable_tier4_confirm: true

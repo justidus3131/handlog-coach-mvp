@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>HandLog Coach - 영상 단계 라벨링 도구 (내부 벤치마크 & 부록 C)</title>
+  <style>
+    :root { --bg: #0f172a; --panel: #1e293b; --card: #0b1220; --border: #334155; --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --info: #38bdf8; --warn: #f59e0b; --danger: #ef4444; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Malgun Gothic", system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 18px; }
+    nav a { color: var(--info); text-decoration: none; margin-right: 12px; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 12px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    video { width: 100%; max-height: 54vh; background: #000; border-radius: 8px; }
+    select, input, button { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
+    button { cursor: pointer; font-weight: 700; }
+    button.primary { background: var(--accent); color: #022c22; border: none; }
+    button.sec { background: #334155; }
+    button.danger { background: #7f1d1d; color: #fecaca; border: none; padding: 3px 7px; font-size: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+    .step-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .step-btns button { background: #065f46; border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 6px; text-align: left; }
+    th { background: var(--card); }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/">← 작업대</a>
+    <a href="/sop">SOP 변환/확인</a>
+    <a href="/review">사후 검토</a>
+  </nav>
+  <h2 style="margin:8px 0 4px 0;">영상 단계 라벨링 도구 (12/6 3설정 벤치마크 · 부록 C 정답 생성)</h2>
+  <p style="margin:0 0 10px 0;font-size:13px;color:var(--muted);">
+    녹화 영상(MP4)을 재생하면서 숫자 키 <strong>1~9</strong>(단계 시작 마킹) 또는 <strong>Space</strong>(재생/일시정지)를 누르면 <code>replay_benchmark.py</code>용 정답 JSON을 즉시 내보낼 수 있습니다.
+  </p>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="row">
+        <input id="videoFile" type="file" accept="video/*" />
+        <select id="sopSelect"></select>
+        <select id="speedSelect">
+          <option value="0.75">0.75x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+        <span id="timeNow" style="font-weight:700;color:var(--accent);">0.00s</span>
+      </div>
+      <video id="vid" controls></video>
+      <div class="step-btns" id="stepBtns"></div>
+      <div class="row" style="margin-top:10px;">
+        <button id="btnEndSeg" class="sec">현재 구간 종료 (키: E)</button>
+        <input id="trInput" type="text" placeholder="현재 시점 음성 발화 입력 (예: 영점 사팔 그램)" style="flex:1;" />
+        <button id="btnAddTr" class="sec">발화 추가</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;">
+        <strong>1. 단계 정답 구간 (labels.json)</strong>
+        <button id="btnDlLabels" class="primary">labels.json 다운로드</button>
+      </div>
+      <table id="segTable">
+        <thead><tr><th>단계</th><th>시작(초)</th><th>종료(초)</th><th>삭제</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <div class="row" style="justify-content:space-between;margin-top:16px;">
+        <strong>2. 시점별 음성 발화 (transcripts.json, 선택)</strong>
+        <button id="btnDlTr" class="sec">transcripts.json 다운로드</button>
+      </div>
+      <table id="trTable">
+        <thead><tr><th>시점(초)</th><th>발화 텍스트</th><th>삭제</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let currentSop = null;
+    let segments = [];
+    let transcripts = [];
+    const vid = document.getElementById("vid");
+
+    vid.ontimeupdate = () => {
+      document.getElementById("timeNow").textContent = `${vid.currentTime.toFixed(2)}s`;
+    };
+    document.getElementById("speedSelect").onchange = (e) => { vid.playbackRate = Number(e.target.value); };
+    document.getElementById("videoFile").onchange = (e) => {
+      const f = e.target.files[0];
+      if (f) vid.src = URL.createObjectURL(f);
+    };
+
+    async function loadSops() {
+      const res = await fetch("/api/sops");
+      const data = await res.json();
+      const sel = document.getElementById("sopSelect");
+      sel.innerHTML = "";
+      for (const s of (data.sops || [])) {
+        const opt = document.createElement("option");
+        opt.value = s.sop_id; opt.textContent = `${s.title} (${s.num_steps}단계)`;
+        sel.appendChild(opt);
+      }
+      if (sel.value) await selectSop(sel.value);
+    }
+
+    async function selectSop(sopId) {
+      const res = await fetch(`/api/sops/${encodeURIComponent(sopId)}`);
+      currentSop = await res.json();
+      const wrap = document.getElementById("stepBtns");
+      wrap.innerHTML = "";
+      currentSop.steps.forEach((s, idx) => {
+        const btn = document.createElement("button");
+        btn.textContent = `[${idx+1}] ${s.name} 시작`;
+        btn.onclick = () => markStepStart(s.id, s.name);
+        wrap.appendChild(btn);
+      });
+    }
+    document.getElementById("sopSelect").onchange = (e) => selectSop(e.target.value);
+
+    function markStepStart(stepId, stepName) {
+      const t = Number(vid.currentTime.toFixed(2));
+      // Auto-close previous open segment cleanly
+      if (segments.length > 0 && segments[segments.length - 1].end_sec === null) {
+        segments[segments.length - 1].end_sec = Math.max(segments[segments.length - 1].start_sec, t);
+      }
+      segments.push({ step_id: stepId, step_name: stepName, start_sec: t, end_sec: null });
+      renderTables();
+    }
+
+    function closeOpenSegment() {
+      if (segments.length > 0 && segments[segments.length - 1].end_sec === null) {
+        const t = Number(vid.currentTime.toFixed(2));
+        segments[segments.length - 1].end_sec = Math.max(segments[segments.length - 1].start_sec, t);
+        renderTables();
+      }
+    }
+
+    function renderTables() {
+      const sb = document.querySelector("#segTable tbody");
+      sb.innerHTML = "";
+      segments.forEach((seg, i) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${seg.step_id} (${seg.step_name || ''})</td>`
+          + `<td><input type="number" step="0.1" value="${seg.start_sec}" style="width:76px;" onchange="segments[${i}].start_sec=Number(this.value)" /></td>`
+          + `<td><input type="number" step="0.1" value="${seg.end_sec ?? ''}" placeholder="진행중" style="width:76px;" onchange="segments[${i}].end_sec=this.value===''?null:Number(this.value)" /></td>`
+          + `<td><button class="danger" onclick="segments.splice(${i},1);renderTables()">×</button></td>`;
+        sb.appendChild(tr);
+      });
+
+      const tb = document.querySelector("#trTable tbody");
+      tb.innerHTML = "";
+      transcripts.forEach((item, i) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${item.ts}s</td><td>${item.text}</td>`
+          + `<td><button class="danger" onclick="transcripts.splice(${i},1);renderTables()">×</button></td>`;
+        tb.appendChild(tr);
+      });
+    }
+
+    document.getElementById("btnEndSeg").onclick = closeOpenSegment;
+    document.getElementById("btnAddTr").onclick = () => {
+      const inp = document.getElementById("trInput");
+      if (!inp.value.trim()) return;
+      transcripts.push({ ts: Number(vid.currentTime.toFixed(2)), text: inp.value.trim() });
+      inp.value = "";
+      renderTables();
+    };
+
+    function downloadJson(obj, filename) {
+      const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    document.getElementById("btnDlLabels").onclick = () => {
+      const dur = Number((vid.duration || 0).toFixed(2));
+      const clean = segments.map(s => ({
+        start_sec: s.start_sec,
+        end_sec: s.end_sec !== null ? s.end_sec : (dur > s.start_sec ? dur : s.start_sec + 1.0),
+        step_id: s.step_id
+      }));
+      downloadJson(clean, "labels.json");
+    };
+    document.getElementById("btnDlTr").onclick = () => downloadJson(transcripts, "transcripts.json");
+
+    document.addEventListener("keydown", (e) => {
+      if (document.activeElement.tagName === "INPUT") return;
+      if (e.code === "Space") { e.preventDefault(); vid.paused ? vid.play() : vid.pause(); }
+      else if (e.key.toLowerCase() === "e") closeOpenSegment();
+      else if (/^[1-9]$/.test(e.key) && currentSop) {
+        const idx = Number(e.key) - 1;
+        if (idx < currentSop.steps.length) markStepStart(currentSop.steps[idx].id, currentSop.steps[idx].name);
+      }
+    });
+
+    loadSops();
+  </script>
+</body>
+</html>

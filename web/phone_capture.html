@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HandLog Coach - Android 폰 카메라 송신</title>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; background: #020617; color: #f8fafc; padding: 14px; }
+    h2 { margin: 0 0 10px 0; color: #10b981; font-size: 18px; }
+    .row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    select, button { padding: 10px 14px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 14px; }
+    button.primary { background: #10b981; color: #022c22; border: none; font-weight: 700; }
+    button.danger { background: #ef4444; border: none; font-weight: 700; }
+    video { width: 100%; max-height: 60vh; background: #000; border-radius: 10px; }
+    #log { font-size: 13px; color: #94a3b8; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Android 헤드마운트 카메라 송신 (USB adb reverse / 로컬 Wi-Fi)</h2>
+  <div class="row">
+    <select id="sessionSelect"></select>
+    <button id="btnRefresh">세션 새로고침</button>
+    <button id="btnConnect" class="primary">송신 시작</button>
+    <button id="btnDisconnect" class="danger" disabled>중지</button>
+  </div>
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="log">대기 중... (노트북에서 먼저 세션을 시작한 뒤 새로고침하세요)</div>
+
+  <script>
+    let ws = null, stream = null, timer = null, wakeLock = null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 640; canvas.height = 480;
+    const ctx = canvas.getContext("2d");
+
+    async function refreshSessions() {
+      const res = await fetch("/api/sessions");
+      const data = await res.json();
+      const sel = document.getElementById("sessionSelect");
+      sel.innerHTML = "";
+      for (const sid of (data.active_session_ids || [])) {
+        const opt = document.createElement("option");
+        opt.value = sid; opt.textContent = sid;
+        sel.appendChild(opt);
+      }
+      document.getElementById("log").textContent = data.active_session_ids?.length
+        ? `활성 세션 ${data.active_session_ids.length}개 발견` : "활성 세션이 없습니다. 작업대(/)에서 세션을 시작하세요.";
+    }
+
+    async function startStream() {
+      const sid = document.getElementById("sessionSelect").value;
+      if (!sid) { alert("활성 세션을 선택하세요."); return; }
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+      });
+      const vid = document.getElementById("cam");
+      vid.srcObject = stream;
+      if ("wakeLock" in navigator) {
+        try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+      }
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${location.host}/ws/ingest/${sid}`);
+      ws.onopen = () => {
+        document.getElementById("log").textContent = `송신 중: ${sid} (8 FPS, max 960px)`;
+        document.getElementById("btnConnect").disabled = true;
+        document.getElementById("btnDisconnect").disabled = false;
+        let sent = 0;
+        timer = setInterval(() => {
+          if (!ws || ws.readyState !== WebSocket.OPEN || vid.readyState < 2) return;
+          const vw = vid.videoWidth || 1280, vh = vid.videoHeight || 720;
+          const scale = Math.min(1.0, 960 / Math.max(vw, vh));
+          const cw = Math.max(64, Math.round((vw * scale) / 8) * 8);
+          const ch = Math.max(64, Math.round((vh * scale) / 8) * 8);
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw; canvas.height = ch;
+          }
+          ctx.drawImage(vid, 0, 0, cw, ch);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.80);
+          const b64 = dataUrl.split(",")[1];
+          ws.send(JSON.stringify({ type: "frame", source: "phone", jpeg_b64: b64, ts: Date.now() / 1000 }));
+          sent++;
+          if (sent % 10 === 0) document.getElementById("log").textContent = `송신 중: ${sid} (${sent} frames)`;
+        }, 125);
+      };
+    }
+
+    function stopStream() {
+      clearInterval(timer);
+      if (ws) ws.close();
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      if (wakeLock) wakeLock.release();
+      document.getElementById("btnConnect").disabled = false;
+      document.getElementById("btnDisconnect").disabled = true;
+      document.getElementById("log").textContent = "송신 중지됨";
+    }
+
+    document.getElementById("btnRefresh").onclick = refreshSessions;
+    document.getElementById("btnConnect").onclick = startStream;
+    document.getElementById("btnDisconnect").onclick = stopStream;
+    refreshSessions();
+  </script>
+</body>
+</html>

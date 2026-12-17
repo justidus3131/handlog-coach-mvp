@@ -1,0 +1,251 @@
+{
+  "sop_id": "arduino_led_mvp_v1",
+  "title": "아두이노 녹색 LED 기초 배선 MVP (보드·빵판·점퍼선·LED 5단계)",
+  "version": 1,
+  "strict_sequential": true,
+  "hazard_zones": [],
+  "visual_hazards": [],
+  "raw_text": "준비물: 아두이노 우노 보드, 브레드보드(빵판), 점퍼선 2가닥, 녹색 LED 1개 (저항 생략 테스트용).\n1. 작업대 위에 아두이노 보드와 브레드보드를 나란히 배치한다.\n2. 브레드보드 중앙 영역에 녹색 LED를 꽂는다 (긴 다리 +극과 짧은 다리 -극이 서로 다른 행에 들어가도록 장착).\n3. 어두운/검정 점퍼선 1가닥으로 아두이노 GND 핀과 브레드보드 LED 짧은 다리(-) 행을 연결한다.\n4. 밝은/빨강 점퍼선 1가닥으로 아두이노 D13 핀과 브레드보드 LED 긴 다리(+) 행을 연결한다.\n5. 전원/USB 연결 전 2가닥 배선 접촉 상태, LED 극성(+/-), 합선 여부를 최종 점검한다.",
+  "steps": [
+    {
+      "id": "step_1",
+      "order": 1,
+      "phase": "bench",
+      "name": "작업대에 아두이노 · 브레드보드 배치",
+      "description": "작업대(책상/매트) 위에 아두이노 보드와 브레드보드를 나란히 올려둔다.",
+      "prerequisites": [],
+      "vlm_verify_complete": true,
+      "schematic_id": "led_mvp_place",
+      "wiring_guide": [
+        "왼쪽에 아두이노 우노, 오른쪽에 브레드보드(빵판) 나란히 배치",
+        "두 보드가 모두 화면에 잘 보이게 두고 손을 떼면 자동 확인"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["white breadboard", "breadboard", "solderless breadboard", "prototype board"],
+          "distinct_group": "breadboard_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["아두이노 보드와 브레드보드를 나란히 놓아 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "아두이노 보드와 브레드보드 2개가 모두 작업대 바닥에 안정적으로 나란히 놓여 있고 손이 떨어져 있음",
+      "sub_checks": [
+        {
+          "id": "arduino_placed",
+          "label": "아두이노 보드 배치",
+          "rule": "파란 아두이노 우노 보드가 작업대 바닥에 안정적으로 놓여 있음 (손에 들려 있거나 화면에 없으면 false)",
+          "done_tts": "아두이노 보드 확인되었어요. 브레드보드도 나란히 놓아 주세요."
+        },
+        {
+          "id": "breadboard_placed",
+          "label": "브레드보드 배치",
+          "rule": "흰색 브레드보드가 작업대 바닥에 안정적으로 놓여 있음 (손에 들려 있거나 화면에 없으면 false)",
+          "done_tts": "브레드보드 확인되었어요. 아두이노 보드도 나란히 놓아 주세요."
+        }
+      ]
+    },
+    {
+      "id": "step_2",
+      "order": 2,
+      "phase": "bench",
+      "name": "브레드보드에 녹색 LED 꽂기",
+      "description": "브레드보드 중앙 구멍에 녹색 LED의 긴 다리(+극)와 짧은 다리(-극)가 서로 다른 행에 들어가도록 수직으로 꽂는다.",
+      "prerequisites": ["step_1"],
+      "manual_confirm_complete": false,
+      "schematic_id": "led_mvp_insert",
+      "wiring_guide": [
+        "긴 다리(+ 애노드)와 짧은 다리(- 캐소드)가 서로 다른 번호 행에 들어가게 꽂기",
+        "보통 위쪽/오른쪽 행에 긴 다리(+), 아래쪽/왼쪽 행에 짧은 다리(-) 배치",
+        "꽂고 손을 떼면 Gemma-4가 장착 상태를 확인합니다"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["white breadboard", "breadboard", "solderless breadboard"],
+          "distinct_group": "breadboard_obj"
+        },
+        {
+          "ko_name": "녹색 LED",
+          "visual_prompts": ["green led", "small green light bulb", "electronic led diode"],
+          "distinct_group": "led_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["녹색 LED 긴 다리(+)와 짧은 다리(-)가 같은 행에 꽂히지 않게 서로 다른 행에 꽂아 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "completion_cue": "녹색 LED 1개가 브레드보드 구멍에 수직으로 꽂혀 고정되어 있고 손이 떨어져 있음",
+      "sub_checks": [
+        {
+          "id": "led_visible",
+          "label": "녹색 LED 준비",
+          "rule": "녹색 LED 1개가 작업대 위나 브레드보드에 보임",
+          "done_tts": "녹색 LED 확인되었어요. 긴 다리와 짧은 다리가 서로 다른 행에 들어가게 브레드보드에 꽂아 주세요."
+        },
+        {
+          "id": "led_inserted",
+          "label": "녹색 LED 장착",
+          "rule": "녹색 LED가 브레드보드 위(가장자리/윗줄 포함)에 수직으로 서서 꽂혀 있음 (책상에 옆으로 누워 은색 다리가 드러나 있거나 손에 들고 있으면 false)",
+          "done_tts": ""
+        }
+      ]
+    },
+    {
+      "id": "step_3",
+      "order": 3,
+      "phase": "bench",
+      "name": "GND 점퍼선 연결 (아두이노 GND → LED 짧은 다리)",
+      "description": "점퍼선 1가닥(검정/어두운 색 권장)으로 아두이노 GND 핀과 브레드보드 LED 짧은 다리(-)가 꽂힌 같은 행을 연결한다.",
+      "prerequisites": ["step_2"],
+      "manual_confirm_complete": false,
+      "schematic_id": "led_mvp_gnd",
+      "wiring_guide": [
+        "선 1가닥(검정/어두운 색 권장) 준비",
+        "한쪽 끝: 아두이노 GND 핀에 꽂기",
+        "다른 쪽 끝: 브레드보드 LED 짧은 다리(-)와 같은 번호 행의 빈 구멍에 꽂기"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["white breadboard", "breadboard", "solderless breadboard"],
+          "distinct_group": "breadboard_obj"
+        },
+        {
+          "ko_name": "점퍼선",
+          "visual_prompts": ["jumper wire", "electrical wire", "colored cable"],
+          "distinct_group": "wire_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["아두이노 GND 핀과 브레드보드 LED 짧은 다리(-) 같은 행을 점퍼선 1가닥으로 연결해 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "min_connected_wires": 1,
+      "completion_cue": "점퍼선 1가닥이 아두이노 GND 핀(위쪽 13번 옆 GND 또는 아래쪽 POWER 5V 옆 GND)과 브레드보드 LED 짧은 다리(-) 열에 양쪽 끝이 꽂혀 있고 손이 떨어져 있음",
+      "sub_checks": [
+        {
+          "id": "ard_gnd",
+          "label": "아두이노 GND 핀 연결",
+          "rule": "점퍼선 한쪽 끝이 아두이노의 ANY GND 핀 구멍에 꽂혀 있음 — 위쪽 디지털 헤더 13번 옆 GND 또는 아래쪽 POWER 헤더 5V/VIN 옆 GND 둘 다 정상 GND임 (옆에 누워만 있으면 false)",
+          "done_tts": "아두이노 GND 연결 확인되었어요. 반대쪽 끝을 브레드보드 LED 짧은 다리 줄에 꽂아 주세요."
+        },
+        {
+          "id": "bb_gnd",
+          "label": "브레드보드 LED 짧은 다리 연결",
+          "rule": "점퍼선 반대쪽 끝이 브레드보드에서 녹색 LED와 같은 열(라인) 구멍에 수직으로 꽂혀 있음 (금속 핀이 빵판 위에 누워 있거나 LED와 멀리 떨어진 열이면 false)",
+          "done_tts": "브레드보드 연결 확인되었어요. 반대쪽 끝을 아두이노 GND 핀에 꽂아 주세요."
+        }
+      ]
+    },
+    {
+      "id": "step_4",
+      "order": 4,
+      "phase": "bench",
+      "name": "신호(D13) 점퍼선 연결 (아두이노 D13 → LED 긴 다리)",
+      "description": "두 번째 점퍼선(빨강/밝은 색 권장)으로 아두이노 D13 핀과 브레드보드 LED 긴 다리(+)가 꽂힌 같은 행을 연결한다.",
+      "prerequisites": ["step_3"],
+      "manual_confirm_complete": false,
+      "schematic_id": "led_mvp_d13",
+      "wiring_guide": [
+        "두 번째 점퍼선(빨강/노랑/초록 등 밝은 색 권장) 준비",
+        "한쪽 끝: 아두이노 디지털 13번(D13) 핀에 꽂기",
+        "다른 쪽 끝: 브레드보드 LED 긴 다리(+)와 같은 번호 행의 빈 구멍에 꽂기"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["white breadboard", "breadboard", "solderless breadboard"],
+          "distinct_group": "breadboard_obj"
+        },
+        {
+          "ko_name": "점퍼선",
+          "visual_prompts": ["jumper wire", "electrical wire", "colored cable"],
+          "distinct_group": "wire_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["두 번째 점퍼선으로 아두이노 D13 핀과 브레드보드 LED 긴 다리(+) 같은 행을 연결해 주세요."],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [],
+      "min_connected_wires": 2,
+      "completion_cue": "총 2가닥의 점퍼선이 아두이노 GND·D13 핀과 브레드보드 LED 양쪽 다리 열에 모두 꽂혀 있고 손이 떨어져 있음 (바닥에 놓인 선 제외, 실제로 양쪽 꽂힌 선 w>=2)",
+      "sub_checks": [
+        {
+          "id": "ard_d13",
+          "label": "아두이노 D13 두 번째 선 연결",
+          "rule": "두 번째 점퍼선 한쪽 끝이 아두이노 디지털 13번(D13) 핀 구멍에 꽂혀 아두이노에 총 2가닥이 꽂혀 있음 (1가닥만 꽂혀 있거나 두 번째 선이 책상 위에 놓여만 있으면 false)",
+          "done_tts": "아두이노 D13 연결 확인되었어요. 반대쪽 끝을 브레드보드 LED 긴 다리 줄에 꽂아 주세요."
+        },
+        {
+          "id": "bb_d13",
+          "label": "브레드보드 두 번째 선 연결",
+          "rule": "두 번째 점퍼선 반대쪽 끝이 브레드보드에서 녹색 LED 긴 다리(+) 열 구멍에 꽂혀 브레드보드에 총 2가닥이 연결되어 있음 (1가닥뿐이거나 두 번째 선이 바닥에 놓여 있으면 false)",
+          "done_tts": "브레드보드 두 번째 연결 확인되었어요. 반대쪽 끝을 아두이노 D13 핀에 꽂아 주세요."
+        }
+      ]
+    },
+    {
+      "id": "step_5",
+      "order": 5,
+      "phase": "bench",
+      "name": "전원 전 극성 · 배선 최종 점검",
+      "description": "보드를 카메라에 가까이 비춰 LED 장착 상태, GND·D13 두 가닥 점퍼선 연결, 합선 여부를 최종 점검한다.",
+      "prerequisites": ["step_4"],
+      "manual_confirm_complete": true,
+      "schematic_id": "led_mvp_safety",
+      "wiring_guide": [
+        "체크 1: 아두이노 GND ↔ LED 짧은 다리(-) 행 연결 확인",
+        "체크 2: 아두이노 D13 ↔ LED 긴 다리(+) 행 연결 확인",
+        "체크 3: 카메라에 가까이 대고 'VLM 점검' 후 '완료' 말씀해 주세요",
+        "안전 팁: 실제 USB 전원 점등 시에는 LED 보호용 220~330Ω 저항 직렬 연결을 권장합니다"
+      ],
+      "target_tools": [
+        {
+          "ko_name": "아두이노 보드",
+          "visual_prompts": ["arduino board", "blue circuit board", "microcontroller board"],
+          "distinct_group": "board_obj"
+        },
+        {
+          "ko_name": "브레드보드",
+          "visual_prompts": ["white breadboard", "breadboard", "solderless breadboard"],
+          "distinct_group": "breadboard_obj"
+        }
+      ],
+      "work_zone": "assembly_mat",
+      "cautions": ["보드를 가까이 비춰 배선을 최종 확인한 뒤 '완료'라고 말씀해 주세요. (실제 전원 인가 시 LED 보호용 저항을 넣는 것을 권장합니다.)"],
+      "required_metrics": [],
+      "timer_sec": null,
+      "safety_reminders": [
+        {
+          "interval_sec": 45.0,
+          "message": "GND와 D13 두 선이 서로 다른 행에 꽂혀 있는지 확인하셨나요?"
+        }
+      ],
+      "completion_cue": "LED 극성과 GND·D13 두 점퍼선 연결 상태를 최종 점검 완료함"
+    }
+  ],
+  "zone_rois": {},
+  "next_run_tips": {}
+}

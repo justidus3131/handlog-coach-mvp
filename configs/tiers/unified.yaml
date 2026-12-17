@@ -1,0 +1,65 @@
+# Unified 2-Tier Architecture:
+#   Tier 1 (GPU ~20ms, ~520MiB VRAM): SAM 2.1 Tiny pixel-mask AR tracker (or YOLOE-VP fallback) + OpenCV KLT/motion trigger
+#   Tier 2 (GPU ~20.4GB, ~0.35-0.50s): Single local Qwen3.6-35B-A3B-NVFP4 for 2D grounding, sub-checks & Korean coaching
+
+session:
+  tier_profile: "unified"
+
+perception:
+  unified_mode: true
+  target_fps: 12
+  unified:
+    tracker_backend: "sam2"  # "sam2" (SAM 2.1 Tiny AR mask tracker) | "yoloe" (YOLOE-11s-seg VP fallback)
+    use_yoloe: true
+    vp_only_mode: true
+    motion_active_thresh: 0.030
+    motion_quiet_thresh: 0.016
+    min_active_sec: 0.30
+    settle_duration_sec: 0.55
+    action_cooldown_sec: 1.5
+    locate_interval_sec: 2.2
+    idle_check_sec: 3.2
+    anchor_ttl_sec: 10.0
+  sam2:
+    model_name: "sam2.1_t.pt"
+    imgsz: 1024
+    max_obj_num: 6
+    max_recent_mem: 2
+    recent_update_interval: 10
+    conf_threshold: 0.30
+    device: "auto"
+  yoloe:
+    model_name: "yoloe-11s-seg.pt"
+    conf_threshold: 0.22
+    iou_threshold: 0.45
+    device: "auto"
+
+escalation:
+  enable_tier2: true
+  enable_tier3: false
+  enable_tier4_confirm: true
+
+vlm:
+  allow_external_media: false
+  allow_external_text: false
+  tier2:
+    provider: "openai_compatible"
+    base_url: "http://127.0.0.1:8001/v1"
+    api_key: "EMPTY"
+    model: "qwen3.6"
+    bbox_format: "xyxy"
+    timeout_sec: 20.0
+    max_tokens: 140
+    temperature: 0.0
+    enable_thinking: false
+    frequency_penalty: 0.0
+  tier3:
+    provider: "openai_compatible"
+    base_url: "http://127.0.0.1:8001/v1"
+    api_key: "EMPTY"
+    model: "qwen3.6"
+    timeout_sec: 30.0
+    max_tokens: 512
+    temperature: 0.2
+    enable_thinking: false
+    frequency_penalty: 0.0

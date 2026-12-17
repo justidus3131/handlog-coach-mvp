@@ -1,0 +1,8 @@
+# Upper-bound setting (GB10 / RTX PRO 5000): Tier 1 + Tier 2 (2B VLM) + Tier 3 (30B MoE VLM).
+session:
+  tier_profile: "upper"
+
+escalation:
+  enable_tier2: true
+  enable_tier3: true
+  enable_tier4_confirm: true

@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>HandLog Coach - 실험 전 SOP 변환 및 연구원 확인</title>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --card: #0b1220; --border: #334155;
+      --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --warn: #f59e0b; --info: #38bdf8; --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Malgun Gothic", system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 18px; }
+    header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    nav a { color: var(--info); text-decoration: none; margin-right: 12px; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: 0.9fr 1.35fr; gap: 16px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; margin-bottom: 3px; }
+    textarea, input, select {
+      width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 7px 9px; font-size: 13px; font-family: inherit;
+    }
+    textarea.mono { font-family: Consolas, monospace; font-size: 12px; }
+    button {
+      background: var(--accent); color: #022c22; border: none; border-radius: 6px;
+      padding: 7px 12px; font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    button.sec { background: #334155; color: var(--text); }
+    button.warn { background: #78350f; color: #fde68a; }
+    button.danger { background: #7f1d1d; color: #fecaca; padding: 4px 8px; font-size: 12px; }
+    button.sm { padding: 4px 8px; font-size: 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .step-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px;
+      background: #1e293b; border: 1px solid var(--border); margin-right: 4px;
+    }
+    .pill.risk { border-color: var(--warn); color: #fde68a; background: rgba(245,158,11,0.12); }
+    .sub-item { display: grid; grid-template-columns: 1fr 1.5fr 0.9fr auto; gap: 6px; margin-bottom: 5px; align-items: center; }
+    .metric-item { display: grid; grid-template-columns: 1.2fr 0.7fr 0.7fr 0.7fr auto; gap: 6px; margin-bottom: 5px; align-items: center; }
+    details { margin-top: 10px; }
+    summary { cursor: pointer; color: var(--info); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <nav>
+        <a href="/">← 작업대 대시보드</a>
+        <a href="/review">사후 검토/노트</a>
+      </nav>
+      <h2 style="margin:6px 0 0 0;">실험 전 SOP 변환 · 연구원 확인 화면</h2>
+    </div>
+    <div class="row">
+      <select id="existingSopSelect" style="width:260px;"></select>
+      <button id="btnLoadExisting" class="sec">기존 SOP 불러오기</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Left: Raw SOP input -->
+    <div class="panel">
+      <strong>1. SOP 원문 입력 (또는 .txt/.md 파일 불러오기)</strong>
+      <label>SOP 제목</label>
+      <input id="sopTitle" value="시약 정량 및 혼합 일반 절차" />
+      <label>파일 불러오기 (선택)</label>
+      <input id="fileInput" type="file" accept=".txt,.md,.json" />
+      <label>SOP 원문 텍스트</label>
+      <textarea id="rawText" rows="13">1. 시약 정량: 전자저울 영점을 확인하고 스패튀라로 시약 A 0.50g을 칭량지에 정량한다.
+2. 용매 분주: 마이크로피펫으로 증류수 10mL를 비커에 분주한다.
+3. 교반 혼합: 시약을 비커에 투입하고 교반기에서 500rpm으로 3분간 교반한다.
+4. 열처리 안정화: 핫플레이트 60도에서 10분간 유지하며 용해 상태를 관찰한다.</textarea>
+      <div class="row" style="margin-top:10px;">
+        <button id="btnConvertLlm">LLM으로 변환 (Tier 2/3)</button>
+        <button id="btnConvertFast" class="sec">빠른 로컬 규칙 변환</button>
+      </div>
+      <div id="convStatus" style="margin-top:8px;font-size:13px;color:var(--muted);"></div>
+
+      <hr style="border-color:var(--border);margin:14px 0;" />
+      <strong>작업 구역 ROI 프리셋 (선택)</strong>
+      <p style="font-size:12px;color:var(--muted);margin:4px 0 8px 0;">
+        고정 장비가 가려져도 손 위치로 구역을 판별할 수 있도록 3분할 구역(좌·중·우)을 자동 설정할 수 있습니다.
+      </p>
+      <button id="btnPresetZones" class="sec sm">좌(저울)·중(분주/교반)·우(열처리) 기본 구역 적용</button>
+      <span id="zoneStatus" style="font-size:12px;color:var(--accent);margin-left:8px;"></span>
+    </div>
+
+    <!-- Right: Structured visual step cards -->
+    <div class="panel">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+        <strong>2. 단계별 도구·주의사항·필수 수치 확인/수정</strong>
+        <div class="row">
+          <button id="btnAddStep" class="sec sm">+ 단계 추가</button>
+          <button id="btnSave">연구원 확인 완료 · SOP 저장</button>
+        </div>
+      </div>
+      <div id="saveStatus" style="margin-bottom:8px;font-size:13px;color:var(--accent);"></div>
+      <div id="stepsContainer"></div>
+
+      <details>
+        <summary>고급: 원시 SOPGraph JSON 직접 보기/편집</summary>
+        <textarea id="sopJson" class="mono" rows="12" style="margin-top:6px;"></textarea>
+        <button id="btnApplyJson" class="sec sm" style="margin-top:6px;">JSON 수정 내용 카드에 반영</button>
+      </details>
+    </div>
+  </div>
+
+  <script>
+    const TRANSPARENT_RISK = new Set(["비커", "플라스크", "바이알", "튜브", "메스실린더", "물병"]);
+    let currentGraph = null;
+
+    async function loadSopList() {
+      const res = await fetch("/api/sops");
+      const data = await res.json();
+      const sel = document.getElementById("existingSopSelect");
+      sel.innerHTML = "";
+      for (const s of (data.sops || [])) {
+        const opt = document.createElement("option");
+        opt.value = s.sop_id;
+        opt.textContent = `${s.title} (${s.num_steps}단계)`;
+        sel.appendChild(opt);
+      }
+    }
+
+    function syncJsonBox() {
+      if (!currentGraph) return;
+      document.getElementById("sopJson").value = JSON.stringify(currentGraph, null, 2);
+    }
+
+    function renderStepCards() {
+      const wrap = document.getElementById("stepsContainer");
+      wrap.innerHTML = "";
+      if (!currentGraph || !currentGraph.steps) return;
+
+      currentGraph.steps.forEach((step, sIdx) => {
+        step.order = sIdx + 1;
+        const card = document.createElement("div");
+        card.className = "step-card";
+
+        const hasRiskTool = (step.target_tools || []).some(t => TRANSPARENT_RISK.has(t.ko_name));
+        const riskHtml = hasRiskTool
+          ? `<span class="pill risk" title="Day 1 측정: 흰 배경 위 투명 용기는 YOLOE 재현율이 낮으므로 불투명 도구나 유색 마커 병행 권장">투명 용기 주의</span>`
+          : "";
+
+        card.innerHTML = `
+          <div class="step-head">
+            <div>
+              <strong>${step.order}단계 (${step.id})</strong> ${riskHtml}
+            </div>
+            <div class="row">
+              <button class="sec sm" onclick="moveStep(${sIdx}, -1)">↑</button>
+              <button class="sec sm" onclick="moveStep(${sIdx}, 1)">↓</button>
+              <button class="danger" onclick="removeStep(${sIdx})">삭제</button>
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <label>단계 이름</label>
+              <input value="${escapeHtml(step.name || '')}" onchange="updateField(${sIdx}, 'name', this.value)" />
+            </div>
+            <div>
+              <label>작업 구역 (work_zone)</label>
+              <select onchange="updateField(${sIdx}, 'work_zone', this.value)">
+                ${["general_bench","balance_zone","pipetting_zone","mixing_zone","heating_zone"].map(z =>
+                  `<option value="${z}" ${step.work_zone===z?'selected':''}>${z}</option>`
+                ).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <label>주의사항 (줄바꿈 구분)</label>
+              <textarea rows="2" onchange="updateCautions(${sIdx}, this.value)">${escapeHtml((step.cautions || []).join("\n"))}</textarea>
+            </div>
+            <div>
+              <label>완료 조건 (VLM 판별 기준) / 타이머(초)</label>
+              <input value="${escapeHtml(step.completion_cue || '')}" placeholder="예: 도구를 내려놓음" onchange="updateField(${sIdx}, 'completion_cue', this.value)" />
+              <input type="number" style="margin-top:4px;" value="${step.timer_sec ?? ''}" placeholder="타이머(초, 없으면 비움)" onchange="updateTimer(${sIdx}, this.value)" />
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <div class="row" style="justify-content:space-between;">
+              <label style="margin:0;">대상 도구 (한국어명 | YOLOE 영어 프롬프트 쉼표구분 | 그룹)</label>
+              <button class="sec sm" onclick="addTool(${sIdx})">+ 도구</button>
+            </div>
+            <div id="tools_${sIdx}" style="margin-top:4px;"></div>
+          </div>
+          <div style="margin-top:8px;">
+            <div class="row" style="justify-content:space-between;">
+              <label style="margin:0;">필수 기록 수치 (항목명 | 단위 | 지난번 값 | 허용오차%)</label>
+              <button class="sec sm" onclick="addMetric(${sIdx})">+ 수치</button>
+            </div>
+            <div id="metrics_${sIdx}" style="margin-top:4px;"></div>
+          </div>
+        `;
+        wrap.appendChild(card);
+
+        // Tools sub-rows
+        const tWrap = card.querySelector(`#tools_${sIdx}`);
+        (step.target_tools || []).forEach((t, tIdx) => {
+          const r = document.createElement("div");
+          r.className = "sub-item";
+          r.innerHTML = `
+            <input value="${escapeHtml(t.ko_name)}" placeholder="한국어명" onchange="updateTool(${sIdx},${tIdx},'ko_name',this.value)" />
+            <input value="${escapeHtml((t.visual_prompts||[]).join(', '))}" placeholder="English YOLOE prompts" onchange="updateTool(${sIdx},${tIdx},'visual_prompts',this.value)" />
+            <select onchange="updateTool(${sIdx},${tIdx},'distinct_group',this.value)">
+              ${["solid_tool","liquid_tool","vessel","equipment","consumable","writing_tool","general"].map(g =>
+                `<option value="${g}" ${t.distinct_group===g?'selected':''}>${g}</option>`
+              ).join("")}
+            </select>
+            <button class="danger" onclick="removeTool(${sIdx},${tIdx})">×</button>
+          `;
+          tWrap.appendChild(r);
+        });
+
+        // Metrics sub-rows
+        const mWrap = card.querySelector(`#metrics_${sIdx}`);
+        (step.required_metrics || []).forEach((m, mIdx) => {
+          const r = document.createElement("div");
+          r.className = "metric-item";
+          r.innerHTML = `
+            <input value="${escapeHtml(m.label)}" placeholder="예: 시약 A 질량" onchange="updateMetric(${sIdx},${mIdx},'label',this.value)" />
+            <input value="${escapeHtml(m.unit)}" placeholder="g, mL, °C" onchange="updateMetric(${sIdx},${mIdx},'unit',this.value)" />
+            <input type="number" step="any" value="${m.prev_value ?? ''}" placeholder="지난번값" onchange="updateMetric(${sIdx},${mIdx},'prev_value',this.value)" />
+            <input type="number" step="any" value="${m.tolerance_pct ?? 5}" placeholder="오차%" onchange="updateMetric(${sIdx},${mIdx},'tolerance_pct',this.value)" />
+            <button class="danger" onclick="removeMetric(${sIdx},${mIdx})">×</button>
+          `;
+          mWrap.appendChild(r);
+        });
+      });
+
+      syncJsonBox();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+
+    window.updateField = (sIdx, key, val) => { currentGraph.steps[sIdx][key] = val; syncJsonBox(); };
+    window.updateCautions = (sIdx, val) => {
+      currentGraph.steps[sIdx].cautions = val.split("\n").map(x => x.trim()).filter(Boolean);
+      syncJsonBox();
+    };
+    window.updateTimer = (sIdx, val) => {
+      currentGraph.steps[sIdx].timer_sec = val === "" ? null : Number(val);
+      syncJsonBox();
+    };
+    window.addTool = (sIdx) => {
+      currentGraph.steps[sIdx].target_tools.push({ ko_name: "새 도구", visual_prompts: ["lab tool"], distinct_group: "general" });
+      renderStepCards();
+    };
+    window.removeTool = (sIdx, tIdx) => { currentGraph.steps[sIdx].target_tools.splice(tIdx, 1); renderStepCards(); };
+    window.updateTool = (sIdx, tIdx, key, val) => {
+      const t = currentGraph.steps[sIdx].target_tools[tIdx];
+      if (key === "visual_prompts") t[key] = val.split(",").map(x => x.trim()).filter(Boolean);
+      else t[key] = val;
+      syncJsonBox();
+    };
+    window.addMetric = (sIdx) => {
+      const n = currentGraph.steps[sIdx].required_metrics.length + 1;
+      currentGraph.steps[sIdx].required_metrics.push({ key: `s${sIdx+1}_m${n}`, label: "측정값", unit: "g", prev_value: null, tolerance_pct: 5.0 });
+      renderStepCards();
+    };
+    window.removeMetric = (sIdx, mIdx) => { currentGraph.steps[sIdx].required_metrics.splice(mIdx, 1); renderStepCards(); };
+    window.updateMetric = (sIdx, mIdx, key, val) => {
+      const m = currentGraph.steps[sIdx].required_metrics[mIdx];
+      if (key === "prev_value") m[key] = val === "" ? null : Number(val);
+      else if (key === "tolerance_pct") m[key] = Number(val || 5);
+      else m[key] = val;
+      syncJsonBox();
+    };
+    window.moveStep = (sIdx, delta) => {
+      const target = sIdx + delta;
+      if (target < 0 || target >= currentGraph.steps.length) return;
+      const tmp = currentGraph.steps[sIdx];
+      currentGraph.steps[sIdx] = currentGraph.steps[target];
+      currentGraph.steps[target] = tmp;
+      renderStepCards();
+    };
+    window.removeStep = (sIdx) => { currentGraph.steps.splice(sIdx, 1); renderStepCards(); };
+
+    document.getElementById("btnAddStep").onclick = () => {
+      if (!currentGraph) currentGraph = { sop_id: "sop_custom", title: document.getElementById("sopTitle").value, version: 1, raw_text: "", steps: [], zone_rois: {}, next_run_tips: {} };
+      const idx = currentGraph.steps.length + 1;
+      currentGraph.steps.push({
+        id: `step_${idx}`, order: idx, name: `새 단계 ${idx}`, description: "",
+        prerequisites: idx > 1 ? [currentGraph.steps[idx-2].id] : [],
+        target_tools: [], work_zone: "general_bench", cautions: [], required_metrics: [],
+        timer_sec: null, safety_reminders: [], completion_cue: ""
+      });
+      renderStepCards();
+    };
+
+    document.getElementById("btnPresetZones").onclick = () => {
+      if (!currentGraph) { alert("먼저 SOP를 변환하거나 불러오세요."); return; }
+      currentGraph.zone_rois = {
+        balance_zone: { x1: 0.0, y1: 0.0, x2: 0.35, y2: 1.0 },
+        pipetting_zone: { x1: 0.33, y1: 0.0, x2: 0.67, y2: 1.0 },
+        mixing_zone: { x1: 0.33, y1: 0.0, x2: 0.67, y2: 1.0 },
+        heating_zone: { x1: 0.65, y1: 0.0, x2: 1.0, y2: 1.0 }
+      };
+      syncJsonBox();
+      document.getElementById("zoneStatus").textContent = "3분할 작업 구역 ROI 적용됨!";
+    };
+
+    document.getElementById("fileInput").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const txt = await f.text();
+      if (f.name.endsWith(".json")) {
+        currentGraph = JSON.parse(txt);
+        document.getElementById("sopTitle").value = currentGraph.title || f.name;
+        document.getElementById("rawText").value = currentGraph.raw_text || "";
+        renderStepCards();
+      } else {
+        document.getElementById("sopTitle").value = f.name.replace(/\.(txt|md)$/i, "");
+        document.getElementById("rawText").value = txt;
+      }
+    };
+
+    async function convert(useLlm) {
+      document.getElementById("convStatus").textContent = useLlm ? "로컬 LLM으로 변환 중..." : "로컬 규칙 파서로 변환 중...";
+      const res = await fetch("/api/sops/convert", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: document.getElementById("sopTitle").value,
+          raw_text: document.getElementById("rawText").value,
+          use_llm: useLlm
+        })
+      });
+      currentGraph = await res.json();
+      renderStepCards();
+      document.getElementById("convStatus").textContent = `변환 완료: ${currentGraph.steps.length}개 단계 추출됨. 우측 카드에서 확인·수정 후 저장하세요.`;
+    }
+
+    document.getElementById("btnConvertLlm").onclick = () => convert(true);
+    document.getElementById("btnConvertFast").onclick = () => convert(false);
+    document.getElementById("btnApplyJson").onclick = () => {
+      try { currentGraph = JSON.parse(document.getElementById("sopJson").value); renderStepCards(); }
+      catch (e) { alert("JSON 형식 오류: " + e.message); }
+    };
+    document.getElementById("btnLoadExisting").onclick = async () => {
+      const sid = document.getElementById("existingSopSelect").value;
+      if (!sid) return;
+      const res = await fetch(`/api/sops/${encodeURIComponent(sid)}`);
+      currentGraph = await res.json();
+      document.getElementById("sopTitle").value = currentGraph.title || sid;
+      document.getElementById("rawText").value = currentGraph.raw_text || "";
+      renderStepCards();
+    };
+    document.getElementById("btnSave").onclick = async () => {
+      if (!currentGraph) return;
+      currentGraph.title = document.getElementById("sopTitle").value;
+      const res = await fetch("/api/sops", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(currentGraph)
+      });
+      const out = await res.json();
+      document.getElementById("saveStatus").innerHTML = `저장 완료 (<code>${out.sop_id}</code>)! <a href="/" style="color:var(--info);">작업대(/)로 이동해 시작하기 →</a>`;
+      loadSopList();
+    };
+
+    loadSopList().then(() => document.getElementById("btnLoadExisting").click());
+  </script>
+</body>
+</html>

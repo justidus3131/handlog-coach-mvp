@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>HandLog Coach - 사후 검토 · 실험노트 · H1/H2/H3 검증</title>
+  <style>
+    :root { --bg: #0f172a; --panel: #1e293b; --card: #0b1220; --border: #334155; --text: #f1f5f9; --muted: #94a3b8; --accent: #10b981; --info: #38bdf8; --warn: #f59e0b; --danger: #ef4444; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Malgun Gothic", system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 20px; }
+    a { color: var(--info); text-decoration: none; margin-right: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 7px; text-align: left; }
+    th { background: var(--card); }
+    button, select, input, textarea { background: var(--card); color: var(--text); border: 1px solid #475569; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #022c22; border: none; font-weight: 700; }
+    button.sec { background: #334155; }
+    button.danger { background: var(--danger); color: #fff; border: none; font-weight: 700; }
+    button.sel-yes { background: #065f46; border-color: var(--accent); }
+    button.sel-no { background: #7f1d1d; border-color: var(--danger); }
+    .survey-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .survey-grid label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .survey-grid select, .survey-grid input, .survey-grid textarea { width: 100%; }
+    .changed-row { background: rgba(245, 158, 11, 0.12); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pill-pass { background: #064e3b; color: #6ee7b7; }
+    .pill-fail { background: #7f1d1d; color: #fecaca; }
+  </style>
+</head>
+<body>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <a href="/">← 작업대</a>
+    <a href="/sop">SOP 확인</a>
+    <a href="/label">영상 라벨링</a>
+    <select id="sessionSelect"></select>
+    <button id="btnLoad" class="primary">세션 불러오기</button>
+    <button id="btnExportCsv" class="sec">부록 C 원자료 CSV 다운로드</button>
+    <button id="btnPurgeVideo" class="danger">원본 영상 즉시 삭제 (연구원 권한)</button>
+    <span id="purgeStatus" style="font-size:12px;color:#fde68a;"></span>
+  </div>
+
+  <!-- 1. Auto Lab Notebook & H2 Time Reduction -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <strong>1. 자동 실험노트 및 검토 시간 측정 (H2: 기존 대비 50% 이상 단축 검증)</strong>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button id="btnTimerStart">검토 타이머 시작</button>
+        <button id="btnTimerStop">검토 완료</button>
+        <span id="timerDisplay" style="font-weight:700;color:var(--accent);">0.0초</span>
+        <input id="manualSecInput" type="number" placeholder="1회차 손노트(초)" style="width:145px;" oninput="updateH2Stat()" />
+        <span id="h2StatBadge"></span>
+      </div>
+    </div>
+    <div id="downloadLinks" style="margin-top:8px;font-size:13px;"></div>
+    <table id="noteTable">
+      <thead><tr><th>순서</th><th>단계</th><th>완료</th><th>소요(초)</th><th>기록 수치</th><th>의도적 변경</th><th>관찰 메모</th><th>키프레임</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- 2. Previous Run Diff & Root-Cause Summary -->
+  <div id="diffCard" class="card" style="display:none;">
+    <strong>2. 이전 실험 비교표 및 원인 후보 요약</strong>
+    <div id="diffSummaryBox" style="margin-top:8px;padding:8px 10px;background:var(--card);border-radius:6px;font-size:13px;white-space:pre-line;"></div>
+    <table id="diffTable">
+      <thead><tr><th>단계</th><th>이전 수치</th><th>이번 수치</th><th>이전 소요(초)</th><th>이번 소요(초)</th><th>차이(초)</th><th>순서 변경</th><th>의도적 변경</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- 3. Guidance Useful/Unnecessary Evaluation (H1 <= 20%) -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong>3. 가이딩 유용/불필요 표시 (H1: 불필요 비율 20% 이하 검증)</strong>
+      <span id="unnecessaryStat" style="font-weight:700;color:var(--info);">미평가</span>
+    </div>
+    <table id="guidanceTable">
+      <thead><tr><th>유형</th><th>채널</th><th>안내 내용</th><th>유용 여부</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- 4. External Validation 5-Item Survey & Pilot Proposal Response (H1 & H3) -->
+  <div class="card">
+    <strong>4. 외부 검증 설문 5문항 · 무상 파일럿 제안서 반응 (H1 / H3 검증, 부록 C)</strong>
+    <div class="survey-grid">
+      <div>
+        <label>Q1. 실시간 가이딩이 작업에 방해보다 도움이 되었나요? (1~5점)</label>
+        <select id="q1Helpfulness">
+          <option value="">선택</option><option value="5">5 - 매우 도움됨</option><option value="4">4 - 도움됨</option>
+          <option value="3">3 - 보통</option><option value="2">2 - 약간 방해됨</option><option value="1">1 - 매우 방해됨</option>
+        </select>
+      </div>
+      <div>
+        <label>Q2. 다음 실험에서도 실시간 가이딩을 켜 두시겠습니까? (H1 핵심)</label>
+        <select id="q2KeepOn">
+          <option value="">선택</option><option value="yes">예, 다음에도 켜 두겠다</option><option value="no">아니요, 끄겠다</option>
+        </select>
+      </div>
+      <div>
+        <label>Q3. 자동 실험노트와 이전 실험 비교가 유용했나요? (1~5점)</label>
+        <select id="q3Notebook">
+          <option value="">선택</option><option value="5">5 - 매우 유용</option><option value="4">4 - 유용</option>
+          <option value="3">3 - 보통</option><option value="2">2 - 별로</option><option value="1">1 - 불필요</option>
+        </select>
+      </div>
+      <div>
+        <label>Q4. 파일럿 제안서(무상 파일럿 후 좌석당 월 4만 원)에 대한 반응 (H3 핵심)</label>
+        <select id="q4Pilot">
+          <option value="">선택</option>
+          <option value="strong_yes">직접 도입·참여하고 싶음</option>
+          <option value="propose_prof">교수님께 제안해 볼 의향 있음</option>
+          <option value="neutral">보류 / 추가 검증 필요</option>
+          <option value="no">의향 없음</option>
+        </select>
+      </div>
+      <div style="grid-column: 1 / -1;">
+        <label>Q5. 가장 좋았던 점 / 불편하거나 개선이 필요한 점 (자유 의견)</label>
+        <textarea id="q5Comment" rows="2" placeholder="연구원 코멘트를 그대로 기록하세요 (부록 C 원자료)"></textarea>
+      </div>
+    </div>
+    <div style="margin-top:10px;">
+      <button id="btnSaveFeedback" class="primary">가이딩 평가 · 검토 시간 · 설문 일괄 저장</button>
+      <span id="saveMsg" style="margin-left:10px;font-size:13px;color:var(--accent);"></span>
+    </div>
+  </div>
+
+  <!-- 5. Telemetry & Privacy Audit -->
+  <div class="card">
+    <strong>5. 호출 수 (단위경제) · 보안(외부 미디어 전송 0 byte) 요약</strong>
+    <pre id="metaSummary" style="font-size:12px;background:var(--card);padding:10px;border-radius:6px;overflow-x:auto;"></pre>
+  </div>
+
+  <script>
+    let currentSid = null;
+    let currentData = null;
+    let ratings = {};
+    let timerStart = null;
+    let timerInterval = null;
+    let reviewSec = null;
+
+    async function loadSessionsList() {
+      const res = await fetch("/api/sessions");
+      const data = await res.json();
+      const sel = document.getElementById("sessionSelect");
+      sel.innerHTML = "";
+      for (const s of (data.sessions || [])) {
+        const opt = document.createElement("option");
+        opt.value = s.session_id;
+        opt.textContent = `${s.session_id} (${s.run_mode || ""} / ${s.tier_profile || ""})`;
+        sel.appendChild(opt);
+      }
+      const params = new URLSearchParams(location.search);
+      const q = params.get("session");
+      if (q) sel.value = q;
+      if (sel.value) loadSession(sel.value);
+    }
+
+    function updateH2Stat() {
+      const manual = Number(document.getElementById("manualSecInput").value);
+      const badge = document.getElementById("h2StatBadge");
+      if (manual > 0 && reviewSec !== null) {
+        const red = ((manual - reviewSec) / manual) * 100;
+        const pass = red >= 50.0;
+        badge.innerHTML = `<span class="pill ${pass ? 'pill-pass' : 'pill-fail'}">단축 ${red.toFixed(1)}% (${pass ? 'H2 PASS' : '<50%'})</span>`;
+      } else {
+        badge.innerHTML = "";
+      }
+    }
+
+    function updateStat() {
+      const vals = Object.values(ratings);
+      if (!vals.length) { document.getElementById("unnecessaryStat").textContent = "미평가"; return; }
+      const unnec = vals.filter(v => !v).length;
+      const pct = ((unnec / vals.length) * 100).toFixed(1);
+      const pass = Number(pct) <= 20.0;
+      document.getElementById("unnecessaryStat").innerHTML =
+        `불필요 ${unnec}/${vals.length} (${pct}%) <span class="pill ${pass ? 'pill-pass' : 'pill-fail'}">${pass ? 'H1 PASS (<=20%)' : 'OVER (>20%)'}</span>`;
+    }
+
+    async function loadSession(sid) {
+      currentSid = sid;
+      ratings = {};
+      const res = await fetch(`/api/sessions/${sid}/summary`);
+      const data = await res.json();
+      currentData = data;
+
+      document.getElementById("downloadLinks").innerHTML =
+        `다운로드: <a href="/api/sessions/${sid}/download/notebook.md">notebook.md</a>` +
+        `<a href="/api/sessions/${sid}/download/notebook.xlsx">notebook.xlsx</a>` +
+        `<a href="/api/sessions/${sid}/download/events.jsonl">events.jsonl</a>` +
+        `<a href="/api/sessions/${sid}/download/audit.json">audit.json (0 byte 증빙)</a>`;
+
+      // 1. Notebook table
+      const nbody = document.querySelector("#noteTable tbody");
+      nbody.innerHTML = "";
+      for (const r of (data.notebook_rows || [])) {
+        const tr = document.createElement("tr");
+        const mStr = (r.metrics || []).map(m => `${m.label}: ${m.value}${m.unit}`).join(", ") || "-";
+        tr.innerHTML = `<td>${r.order}</td><td>${r.step_name}</td><td>${r.completed ? "완료" : "미확인"}</td>`
+          + `<td>${r.duration_sec ?? "-"}</td><td>${mStr}</td><td>${(r.intentional_changes || []).join(", ") || "-"}</td>`
+          + `<td>${(r.memos || []).join(", ") || "-"}</td><td>${(r.keyframes || []).length}장</td>`;
+        nbody.appendChild(tr);
+      }
+
+      // 2. Previous Run Diff table
+      const diffCard = document.getElementById("diffCard");
+      const diffRows = data.meta?.diff_rows;
+      if (diffRows && diffRows.length) {
+        diffCard.style.display = "block";
+        document.getElementById("diffSummaryBox").textContent = data.meta?.diff_summary || "차이 요약 없음";
+        const dbody = document.querySelector("#diffTable tbody");
+        dbody.innerHTML = "";
+        for (const d of diffRows) {
+          const tr = document.createElement("tr");
+          if (d.metrics_changed || d.order_changed) tr.className = "changed-row";
+          tr.innerHTML = `<td>${d.step_name}</td><td>${d.prev_metrics_str}</td><td>${d.curr_metrics_str}</td>`
+            + `<td>${d.prev_duration_sec ?? "-"}</td><td>${d.curr_duration_sec ?? "-"}</td><td>${d.duration_delta_sec ?? "-"}</td>`
+            + `<td>${d.order_changed ? "예" : "아니오"}</td><td>${d.intentional_changes_str}</td>`;
+          dbody.appendChild(tr);
+        }
+      } else {
+        diffCard.style.display = "none";
+      }
+
+      // 3. Guidance rating table (restore previous ratings if saved)
+      const prevFb = data.meta?.post_run_feedback || {};
+      ratings = { ...(prevFb.ratings || {}) };
+      const gbody = document.querySelector("#guidanceTable tbody");
+      gbody.innerHTML = "";
+      for (const g of (data.guidances || [])) {
+        const tr = document.createElement("tr");
+        const rVal = ratings[g.guidance_id];
+        tr.innerHTML = `<td>${g.type}</td><td>${g.channel}</td><td>${g.text}</td>`
+          + `<td><button class="${rVal === true ? 'sel-yes' : ''}" data-id="${g.guidance_id}" data-v="true">유용</button> `
+          + `<button class="${rVal === false ? 'sel-no' : ''}" data-id="${g.guidance_id}" data-v="false">불필요</button></td>`;
+        gbody.appendChild(tr);
+      }
+      gbody.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          const gid = btn.dataset.id;
+          const val = btn.dataset.v === "true";
+          ratings[gid] = val;
+          btn.parentElement.querySelectorAll("button").forEach(b => b.className = "");
+          btn.className = val ? "sel-yes" : "sel-no";
+          updateStat();
+        };
+      });
+      updateStat();
+
+      // 4. Restore saved survey & timer values
+      if (prevFb.review_duration_sec != null) {
+        reviewSec = Number(prevFb.review_duration_sec);
+        document.getElementById("timerDisplay").textContent = `${reviewSec.toFixed(1)}초`;
+      }
+      if (prevFb.manual_note_duration_sec != null) {
+        document.getElementById("manualSecInput").value = prevFb.manual_note_duration_sec;
+      }
+      updateH2Stat();
+      const sa = prevFb.survey_answers || {};
+      document.getElementById("q1Helpfulness").value = sa.q1_helpfulness || "";
+      document.getElementById("q2KeepOn").value = sa.q2_keep_on || "";
+      document.getElementById("q3Notebook").value = sa.q3_notebook || "";
+      document.getElementById("q4Pilot").value = sa.q4_pilot || "";
+      document.getElementById("q5Comment").value = sa.q5_comment || "";
+
+      document.getElementById("metaSummary").textContent = JSON.stringify({
+        escalation_stats: data.meta?.escalation_stats,
+        privacy_audit: data.meta?.privacy_audit,
+        post_run_feedback: prevFb
+      }, null, 2);
+    }
+
+    document.getElementById("btnLoad").onclick = () => loadSession(document.getElementById("sessionSelect").value);
+    document.getElementById("btnTimerStart").onclick = () => {
+      timerStart = performance.now();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        reviewSec = (performance.now() - timerStart) / 1000;
+        document.getElementById("timerDisplay").textContent = `${reviewSec.toFixed(1)}초`;
+        updateH2Stat();
+      }, 100);
+    };
+    document.getElementById("btnTimerStop").onclick = () => { clearInterval(timerInterval); updateH2Stat(); };
+
+    document.getElementById("btnSaveFeedback").onclick = async () => {
+      if (!currentSid) return;
+      const manualVal = document.getElementById("manualSecInput").value;
+      const survey_answers = {
+        q1_helpfulness: document.getElementById("q1Helpfulness").value,
+        q2_keep_on: document.getElementById("q2KeepOn").value,
+        q3_notebook: document.getElementById("q3Notebook").value,
+        q4_pilot: document.getElementById("q4Pilot").value,
+        q5_comment: document.getElementById("q5Comment").value.trim(),
+      };
+      const res = await fetch(`/api/sessions/${currentSid}/feedback`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ratings,
+          review_duration_sec: reviewSec !== null ? Number(reviewSec.toFixed(1)) : null,
+          manual_note_duration_sec: manualVal ? Number(manualVal) : null,
+          survey_answers
+        })
+      });
+      const out = await res.json();
+      document.getElementById("saveMsg").textContent = `저장됨 (불필요 비율 ${(out.unnecessary_ratio * 100).toFixed(1)}%)`;
+      loadSession(currentSid);
+    };
+
+    document.getElementById("btnExportCsv").onclick = () => {
+      if (!currentData || !currentSid) return;
+      const fb = currentData.meta?.post_run_feedback || {};
+      const sa = fb.survey_answers || {};
+      const es = currentData.meta?.escalation_stats || {};
+      const pa = currentData.meta?.privacy_audit || {};
+      const rows = [
+        ["session_id","sop_id","run_mode","tier_profile","duration_sec","unnecessary_ratio","review_sec","manual_sec","q1_help","q2_keep_on","q3_note","q4_pilot","q5_comment","tier2_per_hr","tier3_per_hr","ext_media_bytes"],
+        [
+          currentSid, currentData.meta?.sop_id || "", currentData.meta?.run_mode || "", currentData.meta?.tier_profile || "",
+          currentData.meta?.duration_sec ?? "", fb.unnecessary_ratio ?? "", fb.review_duration_sec ?? "", fb.manual_note_duration_sec ?? "",
+          sa.q1_helpfulness || "", sa.q2_keep_on || "", sa.q3_notebook || "", sa.q4_pilot || "", (sa.q5_comment || "").replace(/\n/g, " "),
+          es.tier2_calls_per_hour ?? "", es.tier3_calls_per_hour ?? "", pa.external_media_bytes ?? 0
+        ]
+      ];
+      const csv = "\uFEFF" + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      a.download = `${currentSid}_appendix_c.csv`;
+      a.click();
+    };
+
+    document.getElementById("btnPurgeVideo").onclick = async () => {
+      if (!currentSid) return;
+      if (!confirm("이 세션의 원본 영상 파일(*.mp4 등)을 서버에서 영구 삭제할까요?")) return;
+      const res = await fetch(`/api/sessions/${currentSid}/purge_video`, { method: "POST" });
+      const out = await res.json();
+      document.getElementById("purgeStatus").textContent = `원본 영상 삭제 완료: ${(out.deleted_files || []).join(", ") || "저장된 영상 없음"}`;
+    };
+
+    loadSessionsList();
+  </script>
+</body>
+</html>
